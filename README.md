@@ -149,6 +149,7 @@ See [Getting started](docs/getting-started.md) and [Configuration](docs/configur
 <!-- kit:related -->
 ## Related packages
 
+- [`laravel-go-recaptcha`](https://github.com/bowerbird-si/laravel-go-recaptcha): the Go version of this package.
 - [`laravel-rust-turnstile`](https://github.com/bowerbird-si/laravel-rust-turnstile): cloudflare Turnstile verification for Laravel for Rust.
 <!-- /kit:related -->
 

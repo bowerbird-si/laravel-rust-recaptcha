@@ -6,6 +6,12 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-12
+
+### Changed
+
+- Refresh the published package documentation to describe the verification and rendering behavior directly.
+
 ## [0.1.0] - 2026-12-12
 
 Requires `laravel-rust` 0.3.

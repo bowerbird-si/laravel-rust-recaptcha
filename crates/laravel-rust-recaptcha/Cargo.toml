@@ -26,7 +26,7 @@ getrandom = "0.4"
 laravel-rust.workspace = true
 # Accesses the active HTTP request from custom validation rules in laravel-rust 0.3.
 laravel-http = { package = "laravel-rust-http", version = "0.3", default-features = false }
-laravel-rust-recaptcha-core = { version = "0.1.0", path = "../laravel-rust-recaptcha-core" }
+laravel-rust-recaptcha-core = { version = "0.1.1", path = "../laravel-rust-recaptcha-core" }
 # Installs the framework's TLS crypto provider when building a client outside Application::configure.
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 serde = { version = "1", features = ["derive"] }
