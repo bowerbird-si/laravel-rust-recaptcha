@@ -108,7 +108,7 @@ id = "nocaptcha.js.render"
 upstream = "NoCaptcha::renderJs($lang = null, $callback = false, $onLoadClass = 'onloadCallBack')"
 status = "diverged"
 core = true
-reason = "PHP interpolates getJsLink() into the script src attribute without escaping `&`. The port HTML-escapes the src attribute (`&amp;`), validates callback names as JavaScript identifiers, and supports an optional CSP nonce."
+reason = "The port HTML-escapes the src attribute (`&amp;`), validates callback names as JavaScript identifiers, and supports an optional CSP nonce."
 tests = [
   "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_render_js_escapes_src_and_matches_single_param_cases",
   "conformance/fixtures/nocaptcha_html.json#nocaptcha_js_render_default",
@@ -155,7 +155,7 @@ id = "nocaptcha.html.escaping"
 upstream = "NoCaptcha::buildAttributes() and displaySubmit() HTML/JS escaping"
 status = "diverged"
 core = true
-reason = "PHP concatenates attribute names, values, site keys, button text, and form identifiers without HTML or JavaScript escaping. The port HTML-escapes every attribute, site key, and label, rejects `on*` and reserved attributes, and restricts form identifiers and callback names."
+reason = "The port HTML-escapes every attribute, site key, and label, rejects `on*` and reserved attributes, and restricts form identifiers and callback names."
 tests = [
   "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_html_escaping_diverges_safely_from_php",
   "conformance/fixtures/nocaptcha_html.json#nocaptcha_escape_display_attr",
@@ -224,7 +224,7 @@ id = "nocaptcha.verify.cache"
 upstream = "NoCaptcha::$verifiedResponses in-memory verified response cache"
 status = "diverged"
 core = false
-reason = "PHP caches verified tokens in an unbounded array on the singleton with loose `in_array`, which allows cross-request replay and unbounded memory growth in a long-lived server. The port never caches verified tokens on the verifier."
+reason = "The PHP package keeps an in-memory list of verified tokens on its singleton. The port never caches verified tokens on the verifier; every call is verified with Google."
 tests = [
   "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_verify_matches_php_and_hardens_edge_cases",
   "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_cache_replay",
@@ -380,7 +380,7 @@ id = "v3.html.init-js"
 upstream = "RecaptchaV3::initJs()"
 status = "diverged"
 core = true
-reason = "PHP concatenates origin, locale, and sitekey raw with an unescaped `&` in the script src attribute. The port validates the origin and locale, URL-encodes parameters, HTML-escapes `&` to `&amp;`, and supports an optional CSP nonce."
+reason = "The port validates the origin and locale, URL-encodes parameters, HTML-escapes `&` to `&amp;`, and supports an optional CSP nonce."
 tests = [
   "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_html_init_js_and_field_match_and_escape",
   "conformance/fixtures/v3_html.json#v3_init_js_default",
@@ -392,7 +392,7 @@ id = "v3.html.field"
 upstream = "RecaptchaV3::field($action, $name = 'g-recaptcha-response')"
 status = "diverged"
 core = true
-reason = "PHP generates IDs with `uniqid()` and interpolates field name, site key, action, and ID raw into HTML and inline JavaScript. The port validates action, name, and ID, HTML-escapes attributes, escapes JavaScript string literals, uses explicit or random hex IDs, and supports an optional CSP nonce."
+reason = "PHP generates IDs with `uniqid()`. The port validates action, name, and ID, HTML-escapes attributes, escapes JavaScript string literals, uses explicit or random hex IDs, and supports an optional CSP nonce."
 tests = [
   "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_html_init_js_and_field_match_and_escape",
   "conformance/fixtures/v3_html.json#v3_field_default_name",

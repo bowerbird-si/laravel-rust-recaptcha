@@ -75,7 +75,7 @@ Every `<script>` tag emitted by `recaptcha_js`, `recaptcha_submit`, `recaptchav3
 
 ## Escaping and allowlist rules
 
-Unlike PHP, which concatenates attributes, site keys, form IDs, button text, and actions unescaped:
+The helpers escape and validate everything they write:
 
 - All attribute values, URLs (`&amp;`), site keys, and button text are HTML-escaped.
 - Inline JavaScript string literals in `recaptcha_submit` and `recaptchav3_field` are escaped (including `\u003c` and `\u003e` to prevent `</script>` breakout).
