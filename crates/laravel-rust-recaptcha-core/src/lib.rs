@@ -44,8 +44,9 @@ pub use messages::Messages;
 pub use request::{SiteverifyForm, SiteverifyRequest};
 pub use response::{
     ErrorCode, SiteverifyResponse, V2Expectations, V2Rejection, V2RejectionKind, V3Expectations, V3Rejection,
-    V3RejectionKind, V3Verification,
+    V3RejectionKind, V3Verification, is_valid_score,
 };
+
 pub use transport::{HttpRequest, HttpResponse, Transport, TransportError};
 
 /// The version of this crate.

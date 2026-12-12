@@ -2,13 +2,14 @@
 //! (`josiasmontag/laravel-recaptchav3`) verification over one HTTP client.
 
 use std::net::IpAddr;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use laravel_rust_recaptcha_core::{
-    Origin, SiteKey, SiteverifyClient, SiteverifyRequest, SiteverifyResponse, V2Expectations, V2Rejection,
-    V2Verifier, V3Expectations, V3Rejection, V3Verification, V3Verifier,
+    ErrorCode, Origin, SiteKey, SiteverifyClient, SiteverifyRequest, SiteverifyResponse, V2Expectations,
+    V2Rejection, V2Verifier, V3Expectations, V3Rejection, V3Verification, V3Verifier, is_valid_score,
 };
 
+use crate::testing::FakeState;
 use crate::{ConfigError, RecaptchaConfig, ReqwestTransport};
 
 /// Shared reCAPTCHA v2 and v3 verification client.
@@ -34,6 +35,7 @@ struct Inner {
     config: RecaptchaConfig,
     origin: Origin,
     siteverify: SiteverifyClient<ReqwestTransport>,
+    fake: Mutex<Option<FakeState>>,
 }
 
 impl std::fmt::Debug for RecaptchaClient {
@@ -43,6 +45,12 @@ impl std::fmt::Debug for RecaptchaClient {
             .field("origin", &self.inner.origin)
             .finish_non_exhaustive()
     }
+}
+
+#[laravel::input]
+struct RecaptchaTokenInput {
+    #[serde(rename = "g-recaptcha-response", default)]
+    token: Option<String>,
 }
 
 impl RecaptchaClient {
@@ -61,6 +69,7 @@ impl RecaptchaClient {
                 config,
                 origin,
                 siteverify,
+                fake: Mutex::new(None),
             }),
         })
     }
@@ -105,6 +114,29 @@ impl RecaptchaClient {
             .v3(self.inner.config.v3_secret.key().cloned())
     }
 
+    /// Verifies a reCAPTCHA v2 token extracted from a Laravel HTTP request
+    /// (`g-recaptcha-response` and `request.ip()`).
+    ///
+    /// PHP: `NoCaptcha::verifyRequest(Request $request)`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`V2Rejection`] if `g-recaptcha-response` is missing, invalid, or rejected.
+    pub async fn verify_request(
+        &self,
+        request: &laravel::http::Request,
+    ) -> Result<SiteverifyResponse, V2Rejection> {
+        let payload = request
+            .parse::<RecaptchaTokenInput>()
+            .map_err(|_| V2Rejection::with_code(ErrorCode::InvalidInputResponse))?;
+        let Some(token) = payload.token else {
+            return Err(V2Rejection::with_code(ErrorCode::MissingInputResponse));
+        };
+        let ip = request.ip();
+        let remote_ip = if ip.is_unspecified() { None } else { Some(ip) };
+        self.verify_v2(&token, remote_ip).await
+    }
+
     /// Verifies a reCAPTCHA v2 token using the configured hostname expectations.
     ///
     /// PHP: `NoCaptcha::verifyResponse($response, $clientIp = null)`.
@@ -132,16 +164,18 @@ impl RecaptchaClient {
         remote_ip: Option<IpAddr>,
         expectations: &V2Expectations,
     ) -> Result<SiteverifyResponse, V2Rejection> {
+        if token.trim().is_empty() {
+            return Err(V2Rejection::with_code(ErrorCode::MissingInputResponse));
+        }
         let ip = if self.inner.config.send_remote_ip {
             remote_ip
         } else {
             None
         };
-        let result = self.v2().verify_response_with(token, ip, expectations).await;
-        if let Err(rejection) = &result {
-            tracing::debug!(?rejection, "recaptcha v2: token rejected");
-        }
-        result
+        let request = SiteverifyRequest::new(token)
+            .map_err(|_| V2Rejection::with_code(ErrorCode::InvalidInputResponse))?
+            .with_optional_remote_ip(ip);
+        self.verify_v2_request(&request, expectations).await
     }
 
     /// Verifies a pre-validated [`SiteverifyRequest`] with reCAPTCHA v2.
@@ -154,6 +188,13 @@ impl RecaptchaClient {
         request: &SiteverifyRequest,
         expectations: &V2Expectations,
     ) -> Result<SiteverifyResponse, V2Rejection> {
+        if let Some(fake_response) = self.answer_fake_v2(request) {
+            let result = fake_response.check_v2(expectations);
+            if let Err(rejection) = &result {
+                tracing::debug!(?rejection, "recaptcha v2: fake rejected token");
+            }
+            return result;
+        }
         let result = self.v2().verify_with(request, expectations).await;
         if let Err(rejection) = &result {
             tracing::debug!(?rejection, "recaptcha v2: token rejected");
@@ -215,17 +256,23 @@ impl RecaptchaClient {
         remote_ip: Option<IpAddr>,
         expectations: &V3Expectations,
     ) -> Result<V3Verification, V3Rejection> {
+        if let Some(min_score) = expectations.expected_min_score()
+            && !is_valid_score(min_score)
+        {
+            return Err(V3Rejection::invalid_threshold());
+        }
+        if token.trim().is_empty() {
+            return Err(V3Rejection::with_code(ErrorCode::MissingInputResponse));
+        }
         let ip = if self.inner.config.send_remote_ip {
             remote_ip
         } else {
             None
         };
-        let result = self.v3().verify_token_with(token, ip, expectations).await;
-        if let Err(rejection) = &result {
-            tracing::debug!(?rejection, "recaptcha v3: token rejected");
-        }
-
-        result
+        let request = SiteverifyRequest::new(token)
+            .map_err(|_| V3Rejection::with_code(ErrorCode::InvalidInputResponse))?
+            .with_optional_remote_ip(ip);
+        self.verify_v3_request(&request, expectations).await
     }
 
     /// Verifies a pre-validated [`SiteverifyRequest`] with reCAPTCHA v3.
@@ -238,11 +285,96 @@ impl RecaptchaClient {
         request: &SiteverifyRequest,
         expectations: &V3Expectations,
     ) -> Result<V3Verification, V3Rejection> {
+        if let Some(min_score) = expectations.expected_min_score()
+            && !is_valid_score(min_score)
+        {
+            return Err(V3Rejection::invalid_threshold());
+        }
+        if let Some(fake_response) = self.answer_fake_v3(request, expectations.expected_action()) {
+            let result = fake_response.check_v3(expectations);
+            if let Err(rejection) = &result {
+                tracing::debug!(?rejection, "recaptcha v3: fake rejected token");
+            }
+            return result;
+        }
         let result = self.v3().verify_with(request, expectations).await;
         if let Err(rejection) = &result {
             tracing::debug!(?rejection, "recaptcha v3: token rejected");
         }
-
         result
+    }
+
+    pub(crate) fn install_fake(&self, state: FakeState) {
+        let mut guard = self
+            .inner
+            .fake
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *guard = Some(state);
+    }
+
+    pub(crate) fn clear_fake(&self) {
+        let mut guard = self
+            .inner
+            .fake
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        *guard = None;
+    }
+
+    pub(crate) fn retarget_fake(&self, update: impl FnOnce(&mut FakeState)) {
+        let mut guard = self
+            .inner
+            .fake
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let state = guard.get_or_insert_with(FakeState::default);
+        update(state);
+    }
+
+    pub(crate) fn v2_verified(&self) -> Vec<String> {
+        let guard = self
+            .inner
+            .fake
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard.as_ref().map(|s| s.v2_verified.clone()).unwrap_or_default()
+    }
+
+    pub(crate) fn v3_verified(&self) -> Vec<(String, Option<String>)> {
+        let guard = self
+            .inner
+            .fake
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard.as_ref().map(|s| s.v3_verified.clone()).unwrap_or_default()
+    }
+
+    fn answer_fake_v2(&self, request: &SiteverifyRequest) -> Option<SiteverifyResponse> {
+        let mut guard = self
+            .inner
+            .fake
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let state = guard.as_mut()?;
+        state.v2_verified.push(request.token().to_owned());
+        Some(state.answer_v2(request))
+    }
+
+    fn answer_fake_v3(
+        &self,
+        request: &SiteverifyRequest,
+        expected_action: Option<&str>,
+    ) -> Option<SiteverifyResponse> {
+        let mut guard = self
+            .inner
+            .fake
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let state = guard.as_mut()?;
+        state
+            .v3_verified
+            .push((request.token().to_owned(), expected_action.map(str::to_owned)));
+        Some(state.answer_v3(request, expected_action))
     }
 }

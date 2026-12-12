@@ -5,19 +5,32 @@
 //! affiliated with Laravel.
 //!
 //! ```
-//! assert_eq!(laravel_rust_recaptcha::version(), env!("CARGO_PKG_VERSION"));
+//! use laravel::Application;
+//! use laravel_rust_recaptcha::RecaptchaServiceProvider;
+//!
+//! let _builder = Application::configure().with_providers(|providers| {
+//!     providers.add(RecaptchaServiceProvider::new());
+//! });
 //! ```
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
+pub mod testing;
+
 mod client;
 mod config;
 mod http;
+mod provider;
+mod rule;
+#[cfg(feature = "minijinja")]
+mod views;
 
 pub use client::RecaptchaClient;
 pub use config::{ConfigError, RecaptchaConfig, SecretKeySetting};
 pub use http::ReqwestTransport;
+pub use provider::RecaptchaServiceProvider;
+pub use rule::{Captcha, RecaptchaV3};
 
 pub use laravel_rust_recaptcha_core::{
     CLIENT_API, DEFAULT_ORIGIN, DEFAULT_V3_MIN_SCORE, Error, ErrorCode, HttpRequest, HttpResponse,
@@ -25,7 +38,7 @@ pub use laravel_rust_recaptcha_core::{
     RESPONSE_FIELD, SecretKey, SiteKey, SiteverifyClient, SiteverifyForm, SiteverifyRequest,
     SiteverifyResponse, Transport, TransportError, V2Expectations, V2Rejection, V2RejectionKind, V2Verifier,
     V3Expectations, V3Rejection, V3RejectionKind, V3Verification, V3Verifier, VERIFY_URL, html,
-    is_allowed_endpoint, is_loopback_endpoint, test_keys,
+    is_allowed_endpoint, is_loopback_endpoint, is_valid_score, test_keys,
 };
 
 /// The version of this crate.

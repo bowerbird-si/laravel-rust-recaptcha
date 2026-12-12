@@ -41,7 +41,7 @@ count = 105
 source = "self"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-12
 
 # --- anhskohbo/no-captcha 3.8.0 (reCAPTCHA v2) ---
@@ -72,8 +72,13 @@ tests = [
 [[ability]]
 id = "nocaptcha.config.sitekey"
 upstream = "config('captcha.sitekey') / NOCAPTCHA_SITEKEY"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP renders an empty data-sitekey attribute when NOCAPTCHA_SITEKEY is unset. The port returns a template error naming NOCAPTCHA_SITEKEY so a broken widget is never rendered silently."
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::views_render_v2_and_v3_helpers_and_require_sitekeys",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_display_empty_sitekey",
+]
 
 [[ability]]
 id = "nocaptcha.config.options"
@@ -238,38 +243,69 @@ tests = [
 [[ability]]
 id = "nocaptcha.verify.request-helper"
 upstream = "NoCaptcha::verifyRequest(Request $request)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::verify_request_extracts_token_and_ip_from_http_request",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_request_helper",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_request_helper_missing",
+]
 
 [[ability]]
 id = "nocaptcha.rule.captcha"
 upstream = "Validator::extend('captcha', ...) validation rule pass/fail and message"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::nocaptcha_rule_pass_fail_and_custom_message_match_php",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_rule_pass",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_rule_fail_default_message",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_rule_fail_custom_message",
+]
 
 [[ability]]
 id = "nocaptcha.rule.captcha.implicit"
 upstream = "captcha rule missing, blank, and non-string input handling"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP registers `captcha` with non-implicit `Validator::extend`, so missing or empty values pass unless `required` is also listed. The port's `Captcha` rule is implicit and rejects missing, blank, or non-string values without a network call."
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::nocaptcha_rule_is_implicit_and_fails_on_missing_blank_and_non_string",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_rule_missing_without_required",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_rule_empty_without_required",
+]
 
 [[ability]]
 id = "nocaptcha.provider.singleton"
 upstream = "NoCaptchaServiceProvider singleton binding and NoCaptcha facade"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::provider_registers_shared_singleton_for_v2_and_v3",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_provider_singleton",
+]
 
 [[ability]]
 id = "nocaptcha.provider.form-macro"
 upstream = "Form::macro('captcha', ...) when form binding exists"
-status = "planned"
+status = "diverged"
 core = false
+reason = "Laravel for Rust has no laravelcollective/html FormBuilder. The port provides MiniJinja template helpers (`recaptcha_js`, `recaptcha_widget`, `recaptcha_submit`, `recaptcha_sitekey`) instead."
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::form_macro_replaced_by_minijinja_template_helpers",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_provider_form_macro_absent",
+]
 
 [[ability]]
 id = "nocaptcha.testing.fake"
 upstream = "NoCaptcha::shouldReceive(...) facade mocking in tests"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::testing_fake_supports_v2_and_v3_and_refuses_non_testing_env",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_testing_facade_mock_pass",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_testing_facade_mock_fail",
+]
 
 # --- josiasmontag/laravel-recaptchav3 1.0.5 (reCAPTCHA v3) ---
 
@@ -290,8 +326,13 @@ tests = [
 [[ability]]
 id = "v3.config.sitekey"
 upstream = "config('recaptchav3.sitekey') / RECAPTCHAV3_SITEKEY"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP defaults recaptchav3.sitekey to an empty string and renders broken script and field tags. The port returns a template error naming RECAPTCHAV3_SITEKEY."
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::views_render_v2_and_v3_helpers_and_require_sitekeys",
+  "conformance/fixtures/v3_html.json#v3_init_js_empty_sitekey",
+]
 
 [[ability]]
 id = "v3.config.secret"
@@ -320,8 +361,13 @@ tests = [
 [[ability]]
 id = "v3.html.sitekey"
 upstream = "RecaptchaV3::sitekey()"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::views_render_v2_and_v3_helpers_and_require_sitekeys",
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::provider_registers_shared_singleton_for_v2_and_v3",
+  "conformance/fixtures/v3_html.json#v3_sitekey",
+]
 
 [[ability]]
 id = "v3.html.init-js"
@@ -420,23 +466,45 @@ tests = [
 [[ability]]
 id = "v3.rule.recaptchav3"
 upstream = "Validator::extend('recaptchav3', ...) rule (action, default score 0.5) and message"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::v3_rule_score_thresholds_action_and_custom_message",
+  "conformance/fixtures/v3_laravel.json#v3_rule_pass_custom_score",
+  "conformance/fixtures/v3_laravel.json#v3_rule_pass_default_threshold_boundary",
+  "conformance/fixtures/v3_laravel.json#v3_rule_fail_below_default_threshold",
+  "conformance/fixtures/v3_laravel.json#v3_rule_fail_custom_message",
+]
 
 [[ability]]
 id = "v3.rule.recaptchav3.implicit"
 upstream = "recaptchav3 rule missing, blank, non-string input, and invalid threshold handling"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP registers `recaptchav3` with non-implicit `Validator::extend` and casts thresholds loosely with `(float)`. The port's `RecaptchaV3` rule is implicit and fails closed if `min_score` is non-finite or outside `0.0..=1.0`."
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::v3_rule_is_implicit_and_fails_closed_on_invalid_threshold",
+  "conformance/fixtures/v3_laravel.json#v3_rule_missing_without_required",
+  "conformance/fixtures/v3_laravel.json#v3_rule_non_numeric_threshold",
+]
 
 [[ability]]
 id = "v3.provider.singleton"
 upstream = "RecaptchaV3ServiceProvider singleton binding and RecaptchaV3 facade"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::provider_registers_shared_singleton_for_v2_and_v3",
+  "conformance/fixtures/v3_laravel.json#v3_provider_singleton",
+]
 
 [[ability]]
 id = "v3.testing.fake"
 upstream = "RecaptchaV3::shouldReceive('verify') facade mocking in tests"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::testing_fake_supports_v2_and_v3_and_refuses_non_testing_env",
+  "conformance/fixtures/v3_laravel.json#v3_testing_facade_mock_pass",
+  "conformance/fixtures/v3_laravel.json#v3_testing_facade_mock_fail",
+]
