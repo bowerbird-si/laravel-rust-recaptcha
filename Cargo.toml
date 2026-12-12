@@ -13,6 +13,7 @@ homepage = "https://oss.bowerbird.si/recaptcha/"
 authors = ["Bowerbird SI"]
 
 [workspace.dependencies]
+laravel-rust = { version = "0.3", default-features = false }
 
 
 [workspace.lints.rust]

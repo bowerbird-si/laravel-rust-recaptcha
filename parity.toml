@@ -59,8 +59,15 @@ tests = [
 [[ability]]
 id = "nocaptcha.config.secret"
 upstream = "config('captcha.secret') / NOCAPTCHA_SECRET"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP forwards a null or empty secret to Google on every verification call. The port fails closed locally with missing-input-secret without making an HTTP request, rejects invalid secrets at boot, and requires a real secret in production."
+tests = [
+  "crates/laravel-rust-recaptcha/src/config.rs::validates_key_reuse_and_production_rules",
+  "crates/laravel-rust-recaptcha/src/config.rs::debug_and_errors_never_leak_secrets",
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_verify_matches_php_and_hardens_edge_cases",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_missing_secret",
+]
 
 [[ability]]
 id = "nocaptcha.config.sitekey"
@@ -71,8 +78,14 @@ core = true
 [[ability]]
 id = "nocaptcha.config.options"
 upstream = "config('captcha.options') (default timeout => 30)"
-status = "planned"
+status = "diverged"
 core = false
+reason = "PHP passes an untyped Guzzle options array with timeout defaulting to 30 seconds. The port exposes typed, validated connect_timeout, timeout (default 30s), and total_timeout durations."
+tests = [
+  "crates/laravel-rust-recaptcha/src/config.rs::defaults_match_php_upstreams",
+  "crates/laravel-rust-recaptcha/src/config.rs::validates_timeouts_origin_and_hostnames",
+  "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_config_defaults",
+]
 
 [[ability]]
 id = "nocaptcha.js.link"
@@ -263,8 +276,16 @@ core = true
 [[ability]]
 id = "v3.config.origin"
 upstream = "config('recaptchav3.origin') / RECAPTCHAV3_ORIGIN"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP accepts any unvalidated origin string. The port defaults to https://www.google.com/recaptcha, supports custom origins such as https://www.recaptcha.net/recaptcha, and requires https or http on a numeric loopback address so secrets are never sent in cleartext."
+tests = [
+  "crates/laravel-rust-recaptcha/src/config.rs::defaults_match_php_upstreams",
+  "crates/laravel-rust-recaptcha/src/config.rs::validates_timeouts_origin_and_hostnames",
+  "crates/laravel-rust-recaptcha/tests/http_server.rs::shared_client_verifies_v2_and_v3_over_loopback_mock_server",
+  "conformance/fixtures/v3_laravel.json#v3_config_defaults",
+  "conformance/fixtures/v3_html.json#v3_init_js_custom_origin",
+]
 
 [[ability]]
 id = "v3.config.sitekey"
@@ -275,14 +296,26 @@ core = true
 [[ability]]
 id = "v3.config.secret"
 upstream = "config('recaptchav3.secret') / RECAPTCHAV3_SECRET"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP defaults recaptchav3.secret to an empty string and sends it on the wire. The port fails closed locally with missing-input-secret without making an HTTP request, rejects invalid secrets at boot, and requires a real secret in production."
+tests = [
+  "crates/laravel-rust-recaptcha/src/config.rs::validates_key_reuse_and_production_rules",
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_verify_matches_php_and_enforces_strict_action_and_score",
+  "conformance/fixtures/v3_verify.json#v3_verify_empty_secret",
+]
 
 [[ability]]
 id = "v3.config.locale"
 upstream = "config('recaptchav3.locale') / RECAPTCHAV3_LOCALE"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-recaptcha/src/config.rs::defaults_match_php_upstreams",
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_html_init_js_and_field_match_and_escape",
+  "conformance/fixtures/v3_html.json#v3_init_js_custom_locale",
+  "conformance/fixtures/v3_html.json#v3_init_js_null_locale_fallback",
+]
 
 [[ability]]
 id = "v3.html.sitekey"

@@ -5,7 +5,6 @@ documentation = "https://docs.rs/laravel-rust-recaptcha"
 readme = "README.md"
 keywords = ["laravel", "recaptcha", "captcha", "no-captcha", "anhskohbo"]
 categories = ["web-programming", "authentication"]
-
 include = ["src/**", "examples/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
 version.workspace = true
 edition.workspace = true
@@ -16,6 +15,17 @@ homepage.workspace = true
 authors.workspace = true
 
 [dependencies]
+laravel-rust.workspace = true
+laravel-rust-recaptcha-core = { version = "0.1.0", path = "../laravel-rust-recaptcha-core" }
+# Installs the framework's TLS crypto provider when building a client outside Application::configure.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+thiserror = "2"
+tokio = { version = "1", features = ["time"] }
+tracing = "0.1"
+
+[dev-dependencies]
+serde_json = "1.0.157"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
 
 [lints]
 workspace = true
