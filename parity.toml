@@ -1,0 +1,284 @@
+# The PHP parity contract for this port. Format: the kit's parity/README.md.
+# Validate with `scripts/kit parity validate`; the README's parity table is generated from it.
+schema = 1
+
+[upstream]
+package = "anhskohbo/no-captcha"
+version = "3.8.0"
+commit = "43dd871ac4e6993ffc51d81701c73fdbfa098bb7"
+license = "MIT"
+url = "https://github.com/anhskohbo/no-captcha"
+
+# The port also follows a second upstream package (MIT):
+#
+#   josiasmontag/laravel-recaptchav3   1.0.5   97a055fff91cd1eef0e1f0309489ea8269a487d0
+#   https://github.com/josiasmontag/laravel-recaptchav3
+#
+# Both packages are pinned in `conformance/php/composer.lock` and recorded in
+# `conformance/fixtures/manifest.json`. Ability IDs are prefixed `nocaptcha.*` and `v3.*`.
+
+[environment]
+# The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
+image = "dunglas/frankenphp:1.13.1-php8.5-bookworm@sha256:0e36938ef0ec00d872c1cbadecf3fdcea15e445b9d86e0f2fc8ab07ed17686de"
+php = "8.5"
+
+[environment.packages]
+"anhskohbo/no-captcha" = "3.8.0"
+"josiasmontag/laravel-recaptchav3" = "1.0.5"
+
+[regenerate]
+setup = "install-php-extensions @composer >/dev/null"
+command = "conformance/generate.sh"
+outputs = ["conformance/fixtures"]
+
+[fixtures]
+count = 0
+source = "self"
+
+[parity]
+level = "partial"
+verified = 2026-12-12
+
+# --- anhskohbo/no-captcha 3.8.0 (reCAPTCHA v2) ---
+
+[[ability]]
+id = "nocaptcha.constants"
+upstream = "NoCaptcha::CLIENT_API and NoCaptcha::VERIFY_URL"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.config.secret"
+upstream = "config('captcha.secret') / NOCAPTCHA_SECRET"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.config.sitekey"
+upstream = "config('captcha.sitekey') / NOCAPTCHA_SITEKEY"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.config.options"
+upstream = "config('captcha.options') (default timeout => 30)"
+status = "planned"
+core = false
+
+[[ability]]
+id = "nocaptcha.js.link"
+upstream = "NoCaptcha::getJsLink($lang = null, $callback = false, $onLoadClass = 'onloadCallBack')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.js.render"
+upstream = "NoCaptcha::renderJs($lang = null, $callback = false, $onLoadClass = 'onloadCallBack')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.html.display"
+upstream = "NoCaptcha::display($attributes = [])"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.html.display-widget"
+upstream = "NoCaptcha::displayWidget($attributes = [])"
+status = "planned"
+core = false
+
+[[ability]]
+id = "nocaptcha.html.display-submit"
+upstream = "NoCaptcha::displaySubmit($formIdentifier, $text = 'submit', $attributes = [])"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.html.escaping"
+upstream = "NoCaptcha::buildAttributes() and displaySubmit() HTML/JS escaping"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.verify.request"
+upstream = "NoCaptcha::sendRequestVerify() POST form fields (secret, response, remoteip)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.verify.empty"
+upstream = "NoCaptcha::verifyResponse($response) empty/blank/invalid token handling"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.verify.success"
+upstream = "NoCaptcha::verifyResponse() HTTP 200 with success === true"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.verify.failure"
+upstream = "NoCaptcha::verifyResponse() HTTP 200 with success: false and error-codes"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.verify.strict-bool"
+upstream = "NoCaptcha::verifyResponse() strict boolean success === true check"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.verify.cache"
+upstream = "NoCaptcha::$verifiedResponses in-memory verified response cache"
+status = "planned"
+core = false
+
+[[ability]]
+id = "nocaptcha.verify.fail-closed"
+upstream = "NoCaptcha::verifyResponse() transport error, non-200 status, redirect, malformed/oversized body"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.verify.request-helper"
+upstream = "NoCaptcha::verifyRequest(Request $request)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.rule.captcha"
+upstream = "Validator::extend('captcha', ...) validation rule pass/fail and message"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.rule.captcha.implicit"
+upstream = "captcha rule missing, blank, and non-string input handling"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.provider.singleton"
+upstream = "NoCaptchaServiceProvider singleton binding and NoCaptcha facade"
+status = "planned"
+core = true
+
+[[ability]]
+id = "nocaptcha.provider.form-macro"
+upstream = "Form::macro('captcha', ...) when form binding exists"
+status = "planned"
+core = false
+
+[[ability]]
+id = "nocaptcha.testing.fake"
+upstream = "NoCaptcha::shouldReceive(...) facade mocking in tests"
+status = "planned"
+core = true
+
+# --- josiasmontag/laravel-recaptchav3 1.0.5 (reCAPTCHA v3) ---
+
+[[ability]]
+id = "v3.config.origin"
+upstream = "config('recaptchav3.origin') / RECAPTCHAV3_ORIGIN"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.config.sitekey"
+upstream = "config('recaptchav3.sitekey') / RECAPTCHAV3_SITEKEY"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.config.secret"
+upstream = "config('recaptchav3.secret') / RECAPTCHAV3_SECRET"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.config.locale"
+upstream = "config('recaptchav3.locale') / RECAPTCHAV3_LOCALE"
+status = "planned"
+core = false
+
+[[ability]]
+id = "v3.html.sitekey"
+upstream = "RecaptchaV3::sitekey()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.html.init-js"
+upstream = "RecaptchaV3::initJs()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.html.field"
+upstream = "RecaptchaV3::field($action, $name = 'g-recaptcha-response')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.verify.request"
+upstream = "RecaptchaV3::verify() POST {origin}/api/siteverify form fields"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.verify.success"
+upstream = "RecaptchaV3::verify() HTTP 200 with success === true and numeric score"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.verify.failure"
+upstream = "RecaptchaV3::verify() HTTP 200 with success: false or missing score"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.verify.action"
+upstream = "RecaptchaV3::verify($token, $action) action comparison"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.verify.score"
+upstream = "RecaptchaV3::verify() score bounds and 0.0 threshold comparison"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.verify.fail-closed"
+upstream = "RecaptchaV3::verify() transport error, non-200 status, redirect, malformed/oversized body"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.rule.recaptchav3"
+upstream = "Validator::extend('recaptchav3', ...) rule (action, default score 0.5) and message"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.rule.recaptchav3.implicit"
+upstream = "recaptchav3 rule missing, blank, non-string input, and invalid threshold handling"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.provider.singleton"
+upstream = "RecaptchaV3ServiceProvider singleton binding and RecaptchaV3 facade"
+status = "planned"
+core = true
+
+[[ability]]
+id = "v3.testing.fake"
+upstream = "RecaptchaV3::shouldReceive('verify') facade mocking in tests"
+status = "planned"
+core = true

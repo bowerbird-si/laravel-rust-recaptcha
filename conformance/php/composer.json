@@ -1,0 +1,13 @@
+{
+    "name": "bowerbird-si/laravel-rust-recaptcha-conformance",
+    "description": "The PHP oracle for laravel-rust-recaptcha's conformance fixtures.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "anhskohbo/no-captcha": "3.8.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

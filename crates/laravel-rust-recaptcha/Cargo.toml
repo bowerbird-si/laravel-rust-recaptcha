@@ -1,0 +1,21 @@
+[package]
+name = "laravel-rust-recaptcha"
+description = "Rust port of anhskohbo/no-captcha and josiasmontag/laravel-recaptchav3: Google reCAPTCHA v2 and v3 verification, validation rules, view helpers and testing fake. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/laravel-rust-recaptcha"
+readme = "README.md"
+keywords = ["laravel", "recaptcha", "captcha", "no-captcha", "anhskohbo"]
+categories = ["web-programming", "authentication"]
+
+include = ["src/**", "examples/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
