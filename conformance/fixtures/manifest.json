@@ -1,0 +1,32 @@
+{
+    "format_version": 1,
+    "generator": "conformance/php/tests/GenerateTest.php",
+    "php": "8.5.12",
+    "packages": {
+        "anhskohbo/no-captcha": "3.8.0",
+        "josiasmontag/laravel-recaptchav3": "1.0.5",
+        "laravel/framework": "v13.46.0",
+        "guzzlehttp/guzzle": "7.18.0",
+        "orchestra/testbench": "v11.4.0",
+        "phpunit/phpunit": "13.4.8"
+    },
+    "upstream_commits": {
+        "anhskohbo/no-captcha": "43dd871ac4e6993ffc51d81701c73fdbfa098bb7",
+        "josiasmontag/laravel-recaptchav3": "97a055fff91cd1eef0e1f0309489ea8269a487d0"
+    },
+    "app_key": "base64:AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+    "locale": "en",
+    "timezone": "UTC",
+    "network": "none: every HTTP exchange uses a scripted Guzzle MockHandler and synthetic keys",
+    "case_count": 105,
+    "files": {
+        "nocaptcha_html.json": "27 cases: anhskohbo/no-captcha constants, JS links, script tags, widget HTML, invisible submit buttons, and escaping",
+        "nocaptcha_laravel.json": "11 cases: anhskohbo/no-captcha config defaults, service provider, captcha validation rule, messages, and facade mocking",
+        "nocaptcha_verify.json": "23 cases: anhskohbo/no-captcha siteverify request format, responses, caching, errors, and verifyRequest",
+        "v3_html.json": "11 cases: josiasmontag/laravel-recaptchav3 sitekey, initJs, field HTML, config origin/locale, and escaping",
+        "v3_laravel.json": "13 cases: josiasmontag/laravel-recaptchav3 config defaults, service provider, recaptchav3 rule, messages, and facade mocking",
+        "v3_verify.json": "20 cases: josiasmontag/laravel-recaptchav3 siteverify request format, score extraction, action matching, and errors",
+        "manifest.json": "This file.",
+        "differences.json": "Hand-maintained: deliberate differences shared by Rust and Go ports (not generated)."
+    }
+}

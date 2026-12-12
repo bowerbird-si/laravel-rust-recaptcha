@@ -1,0 +1,227 @@
+{
+  "group": "nocaptcha_html",
+  "description": "anhskohbo/no-captcha constants, JS links, script tags, widget HTML, invisible submit buttons, and escaping",
+  "cases": [
+    {
+      "id": "nocaptcha_constants",
+      "ability": "nocaptcha.constants",
+      "description": "NoCaptcha::CLIENT_API and NoCaptcha::VERIFY_URL constants",
+      "op": "constants"
+    },
+    {
+      "id": "nocaptcha_js_link_default",
+      "ability": "nocaptcha.js.link",
+      "description": "getJsLink() with default arguments",
+      "op": "js_link"
+    },
+    {
+      "id": "nocaptcha_js_link_lang",
+      "ability": "nocaptcha.js.link",
+      "description": "getJsLink('vi') with language parameter",
+      "op": "js_link",
+      "lang": "vi"
+    },
+    {
+      "id": "nocaptcha_js_link_callback_default_name",
+      "ability": "nocaptcha.js.link",
+      "description": "getJsLink(null, true) uses default onloadCallBack",
+      "op": "js_link",
+      "callback": true
+    },
+    {
+      "id": "nocaptcha_js_link_callback_custom",
+      "ability": "nocaptcha.js.link",
+      "description": "getJsLink(null, true, 'myOnloadCallback')",
+      "op": "js_link",
+      "callback": true,
+      "onload": "myOnloadCallback"
+    },
+    {
+      "id": "nocaptcha_js_link_lang_and_callback",
+      "ability": "nocaptcha.js.link",
+      "description": "getJsLink('fr', true, 'recaptchaCallback') puts render and onload before hl",
+      "op": "js_link",
+      "lang": "fr",
+      "callback": true,
+      "onload": "recaptchaCallback"
+    },
+    {
+      "id": "nocaptcha_js_link_empty_lang",
+      "ability": "nocaptcha.js.link",
+      "description": "getJsLink('') omits hl because empty string is falsy",
+      "op": "js_link",
+      "lang": ""
+    },
+    {
+      "id": "nocaptcha_js_render_default",
+      "ability": "nocaptcha.js.render",
+      "description": "renderJs() default script tag with trailing newline",
+      "op": "render_js"
+    },
+    {
+      "id": "nocaptcha_js_render_lang",
+      "ability": "nocaptcha.js.render",
+      "description": "renderJs('vi') script tag",
+      "op": "render_js",
+      "lang": "vi"
+    },
+    {
+      "id": "nocaptcha_js_render_callback",
+      "ability": "nocaptcha.js.render",
+      "description": "renderJs(null, true, 'myOnloadCallback') has unescaped & in PHP",
+      "op": "render_js",
+      "callback": true,
+      "onload": "myOnloadCallback"
+    },
+    {
+      "id": "nocaptcha_js_render_lang_and_callback",
+      "ability": "nocaptcha.js.render",
+      "description": "renderJs('fr', true, 'recaptchaCallback') with multiple query params",
+      "op": "render_js",
+      "lang": "fr",
+      "callback": true,
+      "onload": "recaptchaCallback"
+    },
+    {
+      "id": "nocaptcha_display_default",
+      "ability": "nocaptcha.html.display",
+      "description": "display() renders default div with data-sitekey and class g-recaptcha",
+      "op": "display"
+    },
+    {
+      "id": "nocaptcha_display_theme_dark",
+      "ability": "nocaptcha.html.display",
+      "description": "display(['data-theme' => 'dark']) preserves attribute order",
+      "op": "display",
+      "attributes": {
+        "data-theme": "dark"
+      }
+    },
+    {
+      "id": "nocaptcha_display_merges_class",
+      "ability": "nocaptcha.html.display",
+      "description": "display(['class' => 'extra-box']) prepends g-recaptcha",
+      "op": "display",
+      "attributes": {
+        "class": "extra-box"
+      }
+    },
+    {
+      "id": "nocaptcha_display_overwrites_sitekey",
+      "ability": "nocaptcha.html.display",
+      "description": "display(['data-sitekey' => 'override']) overwrites with configured sitekey",
+      "op": "display",
+      "attributes": {
+        "data-sitekey": "override"
+      }
+    },
+    {
+      "id": "nocaptcha_display_multiple_attrs",
+      "ability": "nocaptcha.html.display",
+      "description": "display() with theme, size, and tabindex",
+      "op": "display",
+      "attributes": {
+        "data-theme": "light",
+        "data-size": "compact",
+        "data-tabindex": "3"
+      }
+    },
+    {
+      "id": "nocaptcha_display_empty_sitekey",
+      "ability": "nocaptcha.config.sitekey",
+      "description": "display() with null sitekey renders empty data-sitekey in PHP",
+      "op": "display",
+      "sitekey": null
+    },
+    {
+      "id": "nocaptcha_display_widget_alias",
+      "ability": "nocaptcha.html.display-widget",
+      "description": "displayWidget() produces identical output to display()",
+      "op": "display_widget",
+      "attributes": {
+        "data-theme": "dark"
+      }
+    },
+    {
+      "id": "nocaptcha_submit_default",
+      "ability": "nocaptcha.html.display-submit",
+      "description": "displaySubmit('test') renders button with default submit text and inline script",
+      "op": "display_submit",
+      "form_id": "test"
+    },
+    {
+      "id": "nocaptcha_submit_hyphenated_form_id",
+      "ability": "nocaptcha.html.display-submit",
+      "description": "displaySubmit('my-form-id', 'Send') strips hyphens from callback name",
+      "op": "display_submit",
+      "form_id": "my-form-id",
+      "text": "Send"
+    },
+    {
+      "id": "nocaptcha_submit_with_attrs",
+      "ability": "nocaptcha.html.display-submit",
+      "description": "displaySubmit() with data-theme and custom class merges g-recaptcha",
+      "op": "display_submit",
+      "form_id": "test",
+      "text": "submit123",
+      "attributes": {
+        "data-theme": "light",
+        "class": "123"
+      }
+    },
+    {
+      "id": "nocaptcha_submit_custom_callback",
+      "ability": "nocaptcha.html.display-submit",
+      "description": "displaySubmit() with data-callback omits inline script",
+      "op": "display_submit",
+      "form_id": "test-custom",
+      "text": "submit123",
+      "attributes": {
+        "data-theme": "light",
+        "class": "123",
+        "data-callback": "onSubmitCustomCallback"
+      }
+    },
+    {
+      "id": "nocaptcha_escape_display_attr",
+      "ability": "nocaptcha.html.escaping",
+      "description": "display() does not escape quotes or angle brackets in attribute values in PHP",
+      "op": "display",
+      "attributes": {
+        "data-theme": "dark\" onclick=\"alert(1)"
+      }
+    },
+    {
+      "id": "nocaptcha_escape_display_sitekey",
+      "ability": "nocaptcha.html.escaping",
+      "description": "display() does not escape special characters in sitekey in PHP",
+      "op": "display",
+      "sitekey": "key\"<script>"
+    },
+    {
+      "id": "nocaptcha_escape_submit_text",
+      "ability": "nocaptcha.html.escaping",
+      "description": "displaySubmit() does not escape HTML in button text in PHP",
+      "op": "display_submit",
+      "form_id": "contact-form",
+      "text": "<b>Send & Go</b>"
+    },
+    {
+      "id": "nocaptcha_escape_submit_form_id",
+      "ability": "nocaptcha.html.escaping",
+      "description": "displaySubmit() fails to sanitize parentheses or semicolons in form_id in PHP",
+      "op": "display_submit",
+      "form_id": "f);alert(1);//",
+      "text": "Send"
+    },
+    {
+      "id": "nocaptcha_escape_event_attr",
+      "ability": "nocaptcha.html.escaping",
+      "description": "display() passes through onclick event handler attribute in PHP",
+      "op": "display",
+      "attributes": {
+        "onclick": "alert(1)"
+      }
+    }
+  ]
+}

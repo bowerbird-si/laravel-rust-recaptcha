@@ -1,0 +1,85 @@
+{
+  "group": "v3_html",
+  "description": "josiasmontag/laravel-recaptchav3 sitekey, initJs, field HTML, config origin/locale, and escaping",
+  "cases": [
+    {
+      "id": "v3_sitekey",
+      "ability": "v3.html.sitekey",
+      "description": "RecaptchaV3::sitekey() returns configured sitekey",
+      "op": "sitekey"
+    },
+    {
+      "id": "v3_init_js_default",
+      "ability": "v3.html.init-js",
+      "description": "RecaptchaV3::initJs() with default origin and empty locale",
+      "op": "init_js"
+    },
+    {
+      "id": "v3_init_js_custom_locale",
+      "ability": "v3.html.init-js",
+      "description": "RecaptchaV3::initJs() with configured locale",
+      "op": "init_js",
+      "locale": "ar"
+    },
+    {
+      "id": "v3_init_js_null_locale_fallback",
+      "ability": "v3.config.locale",
+      "description": "When recaptchav3.locale is null, constructor falls back to app locale",
+      "op": "init_js",
+      "locale": null,
+      "app_locale": "de"
+    },
+    {
+      "id": "v3_init_js_custom_origin",
+      "ability": "v3.config.origin",
+      "description": "RecaptchaV3::initJs() respects custom recaptcha.net origin",
+      "op": "init_js",
+      "origin": "https://www.recaptcha.net/recaptcha",
+      "locale": "en"
+    },
+    {
+      "id": "v3_init_js_empty_sitekey",
+      "ability": "v3.config.sitekey",
+      "description": "RecaptchaV3::initJs() with empty sitekey renders empty render= param in PHP",
+      "op": "init_js",
+      "sitekey": ""
+    },
+    {
+      "id": "v3_field_default_name",
+      "ability": "v3.html.field",
+      "description": "RecaptchaV3::field('register') uses default field name g-recaptcha-response",
+      "op": "field",
+      "action": "register"
+    },
+    {
+      "id": "v3_field_custom_name",
+      "ability": "v3.html.field",
+      "description": "RecaptchaV3::field('checkout', 'captcha_token') uses custom field name",
+      "op": "field",
+      "action": "checkout",
+      "name": "captcha_token"
+    },
+    {
+      "id": "v3_field_slash_action",
+      "ability": "v3.html.field",
+      "description": "RecaptchaV3::field('auth/login') accepts slash in action name",
+      "op": "field",
+      "action": "auth/login"
+    },
+    {
+      "id": "v3_field_unescaped_action",
+      "ability": "v3.html.field",
+      "description": "RecaptchaV3::field() does not escape quotes or script tags in action in PHP",
+      "op": "field",
+      "action": "reg'});alert(1);//"
+    },
+    {
+      "id": "v3_field_unescaped_name",
+      "ability": "v3.html.field",
+      "description": "RecaptchaV3::field() does not escape quotes in field name in PHP",
+      "op": "field",
+      "action": "register",
+      "name": "tok\" onclick=\"alert(1)"
+    }
+  ]
+}

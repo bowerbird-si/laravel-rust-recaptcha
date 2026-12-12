@@ -1,0 +1,205 @@
+{
+  "group": "v3_verify",
+  "description": "josiasmontag/laravel-recaptchav3 siteverify request format, score extraction, action matching, and errors",
+  "cases": [
+    {
+      "id": "v3_verify_success_no_action",
+      "ability": "v3.verify.success",
+      "description": "verify('valid_token') returns float score 0.5 on success: true",
+      "op": "verify",
+      "token": "valid_token",
+      "action": null,
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":0.5,\"action\":\"my_action\"}"
+    },
+    {
+      "id": "v3_verify_request_default_origin",
+      "ability": "v3.verify.request",
+      "description": "verify() POSTs to default origin /api/siteverify with secret, response, remoteip",
+      "op": "verify",
+      "token": "tok-default-origin",
+      "action": "login",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":0.9,\"action\":\"login\"}"
+    },
+    {
+      "id": "v3_verify_request_custom_origin",
+      "ability": "v3.verify.request",
+      "description": "verify() POSTs to custom recaptchav3.origin /api/siteverify",
+      "op": "verify",
+      "origin": "https://www.recaptcha.net/recaptcha",
+      "token": "tok-custom-origin",
+      "action": "login",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":0.8,\"action\":\"login\"}"
+    },
+    {
+      "id": "v3_verify_failure_invalid_token",
+      "ability": "v3.verify.failure",
+      "description": "verify() returns false on success: false",
+      "op": "verify",
+      "token": "invalid_token",
+      "action": null,
+      "http_status": 200,
+      "http_body": "{\"success\":false,\"error-codes\":[\"invalid-input-secret\"]}"
+    },
+    {
+      "id": "v3_verify_failure_missing_score",
+      "ability": "v3.verify.failure",
+      "description": "verify() returns false when success is true but score is absent",
+      "op": "verify",
+      "token": "tok-no-score",
+      "action": "register",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"action\":\"register\"}"
+    },
+    {
+      "id": "v3_verify_failure_string_true",
+      "ability": "v3.verify.failure",
+      "description": "verify() returns false when success is string \"true\"",
+      "op": "verify",
+      "token": "tok-str-true",
+      "action": null,
+      "http_status": 200,
+      "http_body": "{\"success\":\"true\",\"score\":0.9}"
+    },
+    {
+      "id": "v3_verify_action_match",
+      "ability": "v3.verify.action",
+      "description": "verify() returns score when expected action equals response action",
+      "op": "verify",
+      "token": "tok-act-ok",
+      "action": "my_action",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":0.7,\"action\":\"my_action\"}"
+    },
+    {
+      "id": "v3_verify_action_mismatch",
+      "ability": "v3.verify.action",
+      "description": "verify() returns false when expected action does not match response action",
+      "op": "verify",
+      "token": "tok-act-bad",
+      "action": "other_action",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":0.7,\"action\":\"my_action\"}"
+    },
+    {
+      "id": "v3_verify_action_missing_in_response",
+      "ability": "v3.verify.action",
+      "description": "verify() returns false when action is expected but response omits action",
+      "op": "verify",
+      "token": "tok-act-missing",
+      "action": "register",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":0.9}"
+    },
+    {
+      "id": "v3_verify_action_loose_comparison",
+      "ability": "v3.verify.action",
+      "description": "PHP != compares '01' and '1' as equal in verify()",
+      "op": "verify",
+      "token": "tok-act-loose",
+      "action": "01",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":0.8,\"action\":\"1\"}"
+    },
+    {
+      "id": "v3_verify_action_falsy_zero",
+      "ability": "v3.verify.action",
+      "description": "PHP skips action check when expected action is '0' because '0' is falsy",
+      "op": "verify",
+      "token": "tok-act-zero",
+      "action": "0",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":0.8,\"action\":\"different\"}"
+    },
+    {
+      "id": "v3_verify_score_zero",
+      "ability": "v3.verify.score",
+      "description": "verify() returns 0.0 when response score is 0.0",
+      "op": "verify",
+      "token": "tok-score-zero",
+      "action": "register",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":0.0,\"action\":\"register\"}"
+    },
+    {
+      "id": "v3_verify_score_one",
+      "ability": "v3.verify.score",
+      "description": "verify() returns 1.0 when response score is 1.0",
+      "op": "verify",
+      "token": "tok-score-one",
+      "action": "register",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":1.0,\"action\":\"register\"}"
+    },
+    {
+      "id": "v3_verify_score_out_of_range",
+      "ability": "v3.verify.score",
+      "description": "PHP returns out-of-range score 1.5 without validation",
+      "op": "verify",
+      "token": "tok-score-high",
+      "action": "register",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":1.5,\"action\":\"register\"}"
+    },
+    {
+      "id": "v3_verify_score_string",
+      "ability": "v3.verify.score",
+      "description": "PHP returns non-numeric string score without type checking",
+      "op": "verify",
+      "token": "tok-score-str",
+      "action": "register",
+      "http_status": 200,
+      "http_body": "{\"success\":true,\"score\":\"0.9\",\"action\":\"register\"}"
+    },
+    {
+      "id": "v3_verify_empty_secret",
+      "ability": "v3.config.secret",
+      "description": "PHP sends empty secret when recaptchav3.secret is ''",
+      "op": "verify",
+      "secret": "",
+      "token": "tok-empty-secret",
+      "action": "register",
+      "http_status": 200,
+      "http_body": "{\"success\":false,\"error-codes\":[\"missing-input-secret\"]}"
+    },
+    {
+      "id": "v3_verify_malformed_json",
+      "ability": "v3.verify.fail-closed",
+      "description": "verify() returns false on non-JSON 200 body",
+      "op": "verify",
+      "token": "tok-malformed",
+      "action": "register",
+      "http_status": 200,
+      "http_body": "not json"
+    },
+    {
+      "id": "v3_verify_http_500",
+      "ability": "v3.verify.fail-closed",
+      "description": "verify() throws Guzzle ServerException on HTTP 500 in PHP",
+      "op": "verify",
+      "token": "tok-500",
+      "action": "register",
+      "http_status": 500,
+      "http_body": "{\"success\":true,\"score\":0.9,\"action\":\"register\"}"
+    },
+    {
+      "id": "v3_verify_connection_error",
+      "ability": "v3.verify.fail-closed",
+      "description": "verify() throws Guzzle ConnectException on transport error in PHP",
+      "op": "verify",
+      "token": "tok-conn-err",
+      "action": "register",
+      "http_error": "connect"
+    },
+    {
+      "id": "v3_verify_http_302",
+      "ability": "v3.verify.fail-closed",
+      "description": "verify() follows HTTP 302 redirect via Guzzle in PHP",
+      "op": "verify_redirect",
+      "token": "tok-redirect",
+      "action": "register"
+    }
+  ]
+}

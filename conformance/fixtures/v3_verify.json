@@ -1,0 +1,691 @@
+{
+    "group": "v3_verify",
+    "description": "josiasmontag/laravel-recaptchav3 siteverify request format, score extraction, action matching, and errors",
+    "cases": [
+        {
+            "id": "v3_verify_success_no_action",
+            "ability": "v3.verify.success",
+            "description": "verify('valid_token') returns float score 0.5 on success: true",
+            "case": {
+                "id": "v3_verify_success_no_action",
+                "ability": "v3.verify.success",
+                "description": "verify('valid_token') returns float score 0.5 on success: true",
+                "op": "verify",
+                "token": "valid_token",
+                "action": null,
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.5,\"action\":\"my_action\"}"
+            },
+            "output": {
+                "result": 0.5,
+                "result_type": "float",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=valid_token&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "valid_token",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_request_default_origin",
+            "ability": "v3.verify.request",
+            "description": "verify() POSTs to default origin /api/siteverify with secret, response, remoteip",
+            "case": {
+                "id": "v3_verify_request_default_origin",
+                "ability": "v3.verify.request",
+                "description": "verify() POSTs to default origin /api/siteverify with secret, response, remoteip",
+                "op": "verify",
+                "token": "tok-default-origin",
+                "action": "login",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.9,\"action\":\"login\"}"
+            },
+            "output": {
+                "result": 0.9,
+                "result_type": "float",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-default-origin&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-default-origin",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_request_custom_origin",
+            "ability": "v3.verify.request",
+            "description": "verify() POSTs to custom recaptchav3.origin /api/siteverify",
+            "case": {
+                "id": "v3_verify_request_custom_origin",
+                "ability": "v3.verify.request",
+                "description": "verify() POSTs to custom recaptchav3.origin /api/siteverify",
+                "op": "verify",
+                "origin": "https://www.recaptcha.net/recaptcha",
+                "token": "tok-custom-origin",
+                "action": "login",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.8,\"action\":\"login\"}"
+            },
+            "output": {
+                "result": 0.8,
+                "result_type": "float",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.recaptcha.net/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-custom-origin&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-custom-origin",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_failure_invalid_token",
+            "ability": "v3.verify.failure",
+            "description": "verify() returns false on success: false",
+            "case": {
+                "id": "v3_verify_failure_invalid_token",
+                "ability": "v3.verify.failure",
+                "description": "verify() returns false on success: false",
+                "op": "verify",
+                "token": "invalid_token",
+                "action": null,
+                "http_status": 200,
+                "http_body": "{\"success\":false,\"error-codes\":[\"invalid-input-secret\"]}"
+            },
+            "output": {
+                "result": false,
+                "result_type": "bool",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=invalid_token&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "invalid_token",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_failure_missing_score",
+            "ability": "v3.verify.failure",
+            "description": "verify() returns false when success is true but score is absent",
+            "case": {
+                "id": "v3_verify_failure_missing_score",
+                "ability": "v3.verify.failure",
+                "description": "verify() returns false when success is true but score is absent",
+                "op": "verify",
+                "token": "tok-no-score",
+                "action": "register",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"action\":\"register\"}"
+            },
+            "output": {
+                "result": false,
+                "result_type": "bool",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-no-score&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-no-score",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_failure_string_true",
+            "ability": "v3.verify.failure",
+            "description": "verify() returns false when success is string \"true\"",
+            "case": {
+                "id": "v3_verify_failure_string_true",
+                "ability": "v3.verify.failure",
+                "description": "verify() returns false when success is string \"true\"",
+                "op": "verify",
+                "token": "tok-str-true",
+                "action": null,
+                "http_status": 200,
+                "http_body": "{\"success\":\"true\",\"score\":0.9}"
+            },
+            "output": {
+                "result": false,
+                "result_type": "bool",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-str-true&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-str-true",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_action_match",
+            "ability": "v3.verify.action",
+            "description": "verify() returns score when expected action equals response action",
+            "case": {
+                "id": "v3_verify_action_match",
+                "ability": "v3.verify.action",
+                "description": "verify() returns score when expected action equals response action",
+                "op": "verify",
+                "token": "tok-act-ok",
+                "action": "my_action",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.7,\"action\":\"my_action\"}"
+            },
+            "output": {
+                "result": 0.7,
+                "result_type": "float",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-act-ok&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-act-ok",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_action_mismatch",
+            "ability": "v3.verify.action",
+            "description": "verify() returns false when expected action does not match response action",
+            "case": {
+                "id": "v3_verify_action_mismatch",
+                "ability": "v3.verify.action",
+                "description": "verify() returns false when expected action does not match response action",
+                "op": "verify",
+                "token": "tok-act-bad",
+                "action": "other_action",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.7,\"action\":\"my_action\"}"
+            },
+            "output": {
+                "result": false,
+                "result_type": "bool",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-act-bad&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-act-bad",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_action_missing_in_response",
+            "ability": "v3.verify.action",
+            "description": "verify() returns false when action is expected but response omits action",
+            "case": {
+                "id": "v3_verify_action_missing_in_response",
+                "ability": "v3.verify.action",
+                "description": "verify() returns false when action is expected but response omits action",
+                "op": "verify",
+                "token": "tok-act-missing",
+                "action": "register",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.9}"
+            },
+            "output": {
+                "result": false,
+                "result_type": "bool",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-act-missing&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-act-missing",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_action_loose_comparison",
+            "ability": "v3.verify.action",
+            "description": "PHP != compares '01' and '1' as equal in verify()",
+            "case": {
+                "id": "v3_verify_action_loose_comparison",
+                "ability": "v3.verify.action",
+                "description": "PHP != compares '01' and '1' as equal in verify()",
+                "op": "verify",
+                "token": "tok-act-loose",
+                "action": "01",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.8,\"action\":\"1\"}"
+            },
+            "output": {
+                "result": 0.8,
+                "result_type": "float",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-act-loose&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-act-loose",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_action_falsy_zero",
+            "ability": "v3.verify.action",
+            "description": "PHP skips action check when expected action is '0' because '0' is falsy",
+            "case": {
+                "id": "v3_verify_action_falsy_zero",
+                "ability": "v3.verify.action",
+                "description": "PHP skips action check when expected action is '0' because '0' is falsy",
+                "op": "verify",
+                "token": "tok-act-zero",
+                "action": "0",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.8,\"action\":\"different\"}"
+            },
+            "output": {
+                "result": 0.8,
+                "result_type": "float",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-act-zero&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-act-zero",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_score_zero",
+            "ability": "v3.verify.score",
+            "description": "verify() returns 0.0 when response score is 0.0",
+            "case": {
+                "id": "v3_verify_score_zero",
+                "ability": "v3.verify.score",
+                "description": "verify() returns 0.0 when response score is 0.0",
+                "op": "verify",
+                "token": "tok-score-zero",
+                "action": "register",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.0,\"action\":\"register\"}"
+            },
+            "output": {
+                "result": 0.0,
+                "result_type": "float",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-score-zero&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-score-zero",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_score_one",
+            "ability": "v3.verify.score",
+            "description": "verify() returns 1.0 when response score is 1.0",
+            "case": {
+                "id": "v3_verify_score_one",
+                "ability": "v3.verify.score",
+                "description": "verify() returns 1.0 when response score is 1.0",
+                "op": "verify",
+                "token": "tok-score-one",
+                "action": "register",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":1.0,\"action\":\"register\"}"
+            },
+            "output": {
+                "result": 1.0,
+                "result_type": "float",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-score-one&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-score-one",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_score_out_of_range",
+            "ability": "v3.verify.score",
+            "description": "PHP returns out-of-range score 1.5 without validation",
+            "case": {
+                "id": "v3_verify_score_out_of_range",
+                "ability": "v3.verify.score",
+                "description": "PHP returns out-of-range score 1.5 without validation",
+                "op": "verify",
+                "token": "tok-score-high",
+                "action": "register",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":1.5,\"action\":\"register\"}"
+            },
+            "output": {
+                "result": 1.5,
+                "result_type": "float",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-score-high&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-score-high",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_score_string",
+            "ability": "v3.verify.score",
+            "description": "PHP returns non-numeric string score without type checking",
+            "case": {
+                "id": "v3_verify_score_string",
+                "ability": "v3.verify.score",
+                "description": "PHP returns non-numeric string score without type checking",
+                "op": "verify",
+                "token": "tok-score-str",
+                "action": "register",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":\"0.9\",\"action\":\"register\"}"
+            },
+            "output": {
+                "result": "0.9",
+                "result_type": "string",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-score-str&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-score-str",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_empty_secret",
+            "ability": "v3.config.secret",
+            "description": "PHP sends empty secret when recaptchav3.secret is ''",
+            "case": {
+                "id": "v3_verify_empty_secret",
+                "ability": "v3.config.secret",
+                "description": "PHP sends empty secret when recaptchav3.secret is ''",
+                "op": "verify",
+                "secret": "",
+                "token": "tok-empty-secret",
+                "action": "register",
+                "http_status": 200,
+                "http_body": "{\"success\":false,\"error-codes\":[\"missing-input-secret\"]}"
+            },
+            "output": {
+                "result": false,
+                "result_type": "bool",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=&response=tok-empty-secret&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "",
+                        "response": "tok-empty-secret",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_malformed_json",
+            "ability": "v3.verify.fail-closed",
+            "description": "verify() returns false on non-JSON 200 body",
+            "case": {
+                "id": "v3_verify_malformed_json",
+                "ability": "v3.verify.fail-closed",
+                "description": "verify() returns false on non-JSON 200 body",
+                "op": "verify",
+                "token": "tok-malformed",
+                "action": "register",
+                "http_status": 200,
+                "http_body": "not json"
+            },
+            "output": {
+                "result": false,
+                "result_type": "bool",
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-malformed&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-malformed",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_http_500",
+            "ability": "v3.verify.fail-closed",
+            "description": "verify() throws Guzzle ServerException on HTTP 500 in PHP",
+            "case": {
+                "id": "v3_verify_http_500",
+                "ability": "v3.verify.fail-closed",
+                "description": "verify() throws Guzzle ServerException on HTTP 500 in PHP",
+                "op": "verify",
+                "token": "tok-500",
+                "action": "register",
+                "http_status": 500,
+                "http_body": "{\"success\":true,\"score\":0.9,\"action\":\"register\"}"
+            },
+            "output": {
+                "result": null,
+                "result_type": null,
+                "exception": "GuzzleHttp\\Exception\\ServerException",
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-500&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-500",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_connection_error",
+            "ability": "v3.verify.fail-closed",
+            "description": "verify() throws Guzzle ConnectException on transport error in PHP",
+            "case": {
+                "id": "v3_verify_connection_error",
+                "ability": "v3.verify.fail-closed",
+                "description": "verify() throws Guzzle ConnectException on transport error in PHP",
+                "op": "verify",
+                "token": "tok-conn-err",
+                "action": "register",
+                "http_error": "connect"
+            },
+            "output": {
+                "result": null,
+                "result_type": null,
+                "exception": "GuzzleHttp\\Exception\\ConnectException",
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-conn-err&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-conn-err",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_verify_http_302",
+            "ability": "v3.verify.fail-closed",
+            "description": "verify() follows HTTP 302 redirect via Guzzle in PHP",
+            "case": {
+                "id": "v3_verify_http_302",
+                "ability": "v3.verify.fail-closed",
+                "description": "verify() follows HTTP 302 redirect via Guzzle in PHP",
+                "op": "verify_redirect",
+                "token": "tok-redirect",
+                "action": "register"
+            },
+            "output": {
+                "result": 0.9,
+                "result_type": "float",
+                "http_requests": 2
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=tok-redirect&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "tok-redirect",
+                        "remoteip": "127.0.0.1"
+                    }
+                },
+                {
+                    "method": "GET",
+                    "uri": "https://example.test/redirected",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "",
+                    "form_fields": []
+                }
+            ]
+        }
+    ]
+}

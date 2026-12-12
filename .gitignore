@@ -1,4 +1,5 @@
 /target
 /conformance/php/vendor
+/conformance/php/.phpunit.cache
 /fuzz/target
 /fuzz/corpus/*/.*

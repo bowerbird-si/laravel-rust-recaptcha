@@ -1,13 +1,22 @@
 {
     "name": "bowerbird-si/laravel-rust-recaptcha-conformance",
-    "description": "The PHP oracle for laravel-rust-recaptcha's conformance fixtures.",
+    "description": "Generates the PHP parity fixtures for laravel-rust-recaptcha (and its Go twin) from anhskohbo/no-captcha 3.8.0 and josiasmontag/laravel-recaptchav3 1.0.5.",
     "type": "project",
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "anhskohbo/no-captcha": "3.8.0"
+        "anhskohbo/no-captcha": "3.8.0",
+        "josiasmontag/laravel-recaptchav3": "1.0.5",
+        "laravel/framework": "^13.0",
+        "orchestra/testbench": "^11.0"
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Conformance\\": "tests/"
+        }
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "platform-check": false
     }
 }

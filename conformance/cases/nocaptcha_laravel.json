@@ -1,0 +1,103 @@
+{
+  "group": "nocaptcha_laravel",
+  "description": "anhskohbo/no-captcha config defaults, service provider, captcha validation rule, messages, and facade mocking",
+  "cases": [
+    {
+      "id": "nocaptcha_config_defaults",
+      "ability": "nocaptcha.config.options",
+      "description": "Default config('captcha') has null secret, null sitekey, and options.timeout = 30",
+      "op": "config_defaults"
+    },
+    {
+      "id": "nocaptcha_provider_singleton",
+      "ability": "nocaptcha.provider.singleton",
+      "description": "NoCaptchaServiceProvider binds 'captcha' as a singleton reachable through the NoCaptcha facade",
+      "op": "provider_singleton"
+    },
+    {
+      "id": "nocaptcha_provider_form_macro_absent",
+      "ability": "nocaptcha.provider.form-macro",
+      "description": "Without a 'form' binding, NoCaptchaServiceProvider boots without registering a form macro",
+      "op": "form_macro_absent"
+    },
+    {
+      "id": "nocaptcha_rule_pass",
+      "ability": "nocaptcha.rule.captcha",
+      "description": "captcha rule passes when verifyResponse returns true",
+      "op": "rule",
+      "rules": "required|captcha",
+      "input": {
+        "g-recaptcha-response": "valid-token"
+      },
+      "http_status": 200,
+      "http_body": "{\"success\":true}"
+    },
+    {
+      "id": "nocaptcha_rule_fail_default_message",
+      "ability": "nocaptcha.rule.captcha",
+      "description": "captcha rule fails with validation.captcha default message when verifyResponse returns false",
+      "op": "rule",
+      "rules": "required|captcha",
+      "input": {
+        "g-recaptcha-response": "bad-token"
+      },
+      "http_status": 200,
+      "http_body": "{\"success\":false,\"error-codes\":[\"invalid-input-response\"]}"
+    },
+    {
+      "id": "nocaptcha_rule_fail_custom_message",
+      "ability": "nocaptcha.rule.captcha",
+      "description": "captcha rule uses custom message when provided",
+      "op": "rule",
+      "rules": "required|captcha",
+      "input": {
+        "g-recaptcha-response": "bad-token"
+      },
+      "messages": {
+        "g-recaptcha-response.captcha": "Captcha error! try again later or contact site admin."
+      },
+      "http_status": 200,
+      "http_body": "{\"success\":false}"
+    },
+    {
+      "id": "nocaptcha_rule_missing_without_required",
+      "ability": "nocaptcha.rule.captcha.implicit",
+      "description": "captcha rule without required passes in PHP when field is missing because extend() is non-implicit",
+      "op": "rule",
+      "rules": "captcha",
+      "input": {}
+    },
+    {
+      "id": "nocaptcha_rule_empty_without_required",
+      "ability": "nocaptcha.rule.captcha.implicit",
+      "description": "captcha rule without required passes in PHP when field is empty string",
+      "op": "rule",
+      "rules": "captcha",
+      "input": {
+        "g-recaptcha-response": ""
+      }
+    },
+    {
+      "id": "nocaptcha_rule_missing_with_required",
+      "ability": "nocaptcha.rule.captcha.implicit",
+      "description": "required|captcha fails with required message when field is missing",
+      "op": "rule",
+      "rules": "required|captcha",
+      "input": {}
+    },
+    {
+      "id": "nocaptcha_testing_facade_mock_pass",
+      "ability": "nocaptcha.testing.fake",
+      "description": "NoCaptcha::shouldReceive('verifyResponse')->andReturn(true) passes captcha rule without HTTP",
+      "op": "facade_mock",
+      "mock_return": true
+    },
+    {
+      "id": "nocaptcha_testing_facade_mock_fail",
+      "ability": "nocaptcha.testing.fake",
+      "description": "NoCaptcha::shouldReceive('verifyResponse')->andReturn(false) fails captcha rule without HTTP",
+      "op": "facade_mock",
+      "mock_return": false
+    }
+  ]
+}

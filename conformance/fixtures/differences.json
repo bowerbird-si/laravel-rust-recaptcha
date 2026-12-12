@@ -1,0 +1,93 @@
+{
+  "format_version": 1,
+  "upstreams": [
+    {
+      "package": "anhskohbo/no-captcha",
+      "version": "3.8.0",
+      "commit": "43dd871ac4e6993ffc51d81701c73fdbfa098bb7"
+    },
+    {
+      "package": "josiasmontag/laravel-recaptchav3",
+      "version": "1.0.5",
+      "commit": "97a055fff91cd1eef0e1f0309489ea8269a487d0"
+    }
+  ],
+  "differences": [
+    {
+      "ability": "nocaptcha.config.secret",
+      "summary": "Missing or invalid v2 secret fails closed locally without a network request and refuses production boot."
+    },
+    {
+      "ability": "nocaptcha.config.sitekey",
+      "summary": "Rendering a v2 widget or submit button without a configured site key returns an error instead of an empty data-sitekey attribute."
+    },
+    {
+      "ability": "nocaptcha.config.options",
+      "summary": "Typed connect, per-attempt, and total timeouts replace untyped Guzzle option arrays."
+    },
+    {
+      "ability": "nocaptcha.js.render",
+      "summary": "Script src attributes are HTML-escaped (&amp;), callback names are validated as JS identifiers, and an optional CSP nonce is supported."
+    },
+    {
+      "ability": "nocaptcha.html.escaping",
+      "summary": "All HTML attributes, site keys, and submit button text are HTML-escaped; on* event attributes are rejected and form IDs are validated."
+    },
+    {
+      "ability": "nocaptcha.verify.empty",
+      "summary": "Empty, whitespace-only, non-ASCII/control-character, and >2048-byte tokens fail locally before any HTTP call; the literal string '0' is not treated as empty."
+    },
+    {
+      "ability": "nocaptcha.verify.cache",
+      "summary": "Verified tokens are never cached on the singleton service, preventing replay attacks across requests and unbounded memory growth."
+    },
+    {
+      "ability": "nocaptcha.verify.fail-closed",
+      "summary": "Transport errors, non-200 replies, redirects (never followed), oversized bodies (>64 KiB), duplicate JSON keys, and malformed JSON fail closed with internal-error."
+    },
+    {
+      "ability": "nocaptcha.rule.captcha.implicit",
+      "summary": "The captcha validation rule is implicit, failing closed on missing, blank, or non-string input even when required is omitted."
+    },
+    {
+      "ability": "nocaptcha.provider.form-macro",
+      "summary": "Form::macro('captcha') is replaced by template view helpers because Laravel for Rust has no laravelcollective/html FormBuilder."
+    },
+    {
+      "ability": "v3.config.origin",
+      "summary": "Configured origin must be https:// or http:// on a numeric loopback address so secrets are never sent in cleartext."
+    },
+    {
+      "ability": "v3.config.sitekey",
+      "summary": "Rendering v3 script or field markup without a configured site key returns an error instead of broken HTML."
+    },
+    {
+      "ability": "v3.config.secret",
+      "summary": "Missing or invalid v3 secret fails closed locally without a network request and refuses production boot."
+    },
+    {
+      "ability": "v3.html.init-js",
+      "summary": "Query parameters are URL-encoded, src is HTML-escaped (&amp;), and an optional CSP nonce is supported."
+    },
+    {
+      "ability": "v3.html.field",
+      "summary": "Action, field name, and element ID are validated and escaped for both HTML and JS, IDs use explicit values or random hex instead of uniqid(), and an optional CSP nonce is supported."
+    },
+    {
+      "ability": "v3.verify.action",
+      "summary": "Expected actions always compare with strict string equality, including '0' and numeric-looking strings."
+    },
+    {
+      "ability": "v3.verify.score",
+      "summary": "Scores must be finite JSON numbers in 0.0..=1.0; out-of-range or non-numeric scores fail closed, and score 0.0 satisfies a 0.0 threshold."
+    },
+    {
+      "ability": "v3.verify.fail-closed",
+      "summary": "Transport errors, non-200 replies, redirects (never followed), oversized bodies (>64 KiB), duplicate JSON keys, and malformed JSON fail closed with internal-error."
+    },
+    {
+      "ability": "v3.rule.recaptchav3.implicit",
+      "summary": "The recaptchav3 validation rule is implicit and fails closed if min_score is non-finite or outside 0.0..=1.0."
+    }
+  ]
+}

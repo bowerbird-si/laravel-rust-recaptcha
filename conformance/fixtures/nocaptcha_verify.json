@@ -1,0 +1,691 @@
+{
+    "group": "nocaptcha_verify",
+    "description": "anhskohbo/no-captcha siteverify request format, responses, caching, errors, and verifyRequest",
+    "cases": [
+        {
+            "id": "nocaptcha_verify_success",
+            "ability": "nocaptcha.verify.success",
+            "description": "verifyResponse() succeeds on HTTP 200 with success: true",
+            "case": {
+                "id": "nocaptcha_verify_success",
+                "ability": "nocaptcha.verify.success",
+                "description": "verifyResponse() succeeds on HTTP 200 with success: true",
+                "op": "verify_response",
+                "token": "valid-v2-token",
+                "remote_ip": "198.51.100.10",
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"challenge_ts\":\"2026-12-12T00:00:00Z\",\"hostname\":\"example.test\"}"
+            },
+            "output": {
+                "passed": true,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=valid-v2-token&remoteip=198.51.100.10",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "valid-v2-token",
+                        "remoteip": "198.51.100.10"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_request_fields_no_ip",
+            "ability": "nocaptcha.verify.request",
+            "description": "verifyResponse() without clientIp sends secret and response (omits null remoteip in form_params)",
+            "case": {
+                "id": "nocaptcha_verify_request_fields_no_ip",
+                "ability": "nocaptcha.verify.request",
+                "description": "verifyResponse() without clientIp sends secret and response (omits null remoteip in form_params)",
+                "op": "verify_response",
+                "token": "token-no-ip",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "{\"success\":true}"
+            },
+            "output": {
+                "passed": true,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=token-no-ip",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "token-no-ip"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_request_fields_with_ip",
+            "ability": "nocaptcha.verify.request",
+            "description": "verifyResponse() with clientIp sends secret, response, and remoteip",
+            "case": {
+                "id": "nocaptcha_verify_request_fields_with_ip",
+                "ability": "nocaptcha.verify.request",
+                "description": "verifyResponse() with clientIp sends secret, response, and remoteip",
+                "op": "verify_response",
+                "token": "token-with-ip",
+                "remote_ip": "203.0.113.42",
+                "http_status": 200,
+                "http_body": "{\"success\":true}"
+            },
+            "output": {
+                "passed": true,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=token-with-ip&remoteip=203.0.113.42",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "token-with-ip",
+                        "remoteip": "203.0.113.42"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_failure_codes",
+            "ability": "nocaptcha.verify.failure",
+            "description": "verifyResponse() returns false on success: false with error-codes",
+            "case": {
+                "id": "nocaptcha_verify_failure_codes",
+                "ability": "nocaptcha.verify.failure",
+                "description": "verifyResponse() returns false on success: false with error-codes",
+                "op": "verify_response",
+                "token": "bad-v2-token",
+                "remote_ip": "198.51.100.10",
+                "http_status": 200,
+                "http_body": "{\"success\":false,\"error-codes\":[\"invalid-input-response\"]}"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=bad-v2-token&remoteip=198.51.100.10",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "bad-v2-token",
+                        "remoteip": "198.51.100.10"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_failure_timeout_duplicate",
+            "ability": "nocaptcha.verify.failure",
+            "description": "verifyResponse() returns false on timeout-or-duplicate",
+            "case": {
+                "id": "nocaptcha_verify_failure_timeout_duplicate",
+                "ability": "nocaptcha.verify.failure",
+                "description": "verifyResponse() returns false on timeout-or-duplicate",
+                "op": "verify_response",
+                "token": "expired-v2-token",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "{\"success\":false,\"error-codes\":[\"timeout-or-duplicate\"]}"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=expired-v2-token",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "expired-v2-token"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_failure_no_codes",
+            "ability": "nocaptcha.verify.failure",
+            "description": "verifyResponse() returns false on success: false without error-codes",
+            "case": {
+                "id": "nocaptcha_verify_failure_no_codes",
+                "ability": "nocaptcha.verify.failure",
+                "description": "verifyResponse() returns false on success: false without error-codes",
+                "op": "verify_response",
+                "token": "bad-no-codes",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "{\"success\":false}"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=bad-no-codes",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "bad-no-codes"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_strict_bool_string_true",
+            "ability": "nocaptcha.verify.strict-bool",
+            "description": "verifyResponse() rejects string \"true\" for success",
+            "case": {
+                "id": "nocaptcha_verify_strict_bool_string_true",
+                "ability": "nocaptcha.verify.strict-bool",
+                "description": "verifyResponse() rejects string \"true\" for success",
+                "op": "verify_response",
+                "token": "tok-str-true",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "{\"success\":\"true\"}"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=tok-str-true",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "tok-str-true"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_strict_bool_int_one",
+            "ability": "nocaptcha.verify.strict-bool",
+            "description": "verifyResponse() rejects integer 1 for success",
+            "case": {
+                "id": "nocaptcha_verify_strict_bool_int_one",
+                "ability": "nocaptcha.verify.strict-bool",
+                "description": "verifyResponse() rejects integer 1 for success",
+                "op": "verify_response",
+                "token": "tok-int-one",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "{\"success\":1}"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=tok-int-one",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "tok-int-one"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_strict_bool_null",
+            "ability": "nocaptcha.verify.strict-bool",
+            "description": "verifyResponse() rejects null success",
+            "case": {
+                "id": "nocaptcha_verify_strict_bool_null",
+                "ability": "nocaptcha.verify.strict-bool",
+                "description": "verifyResponse() rejects null success",
+                "op": "verify_response",
+                "token": "tok-null",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "{\"success\":null}"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=tok-null",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "tok-null"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_strict_bool_missing",
+            "ability": "nocaptcha.verify.strict-bool",
+            "description": "verifyResponse() rejects missing success key",
+            "case": {
+                "id": "nocaptcha_verify_strict_bool_missing",
+                "ability": "nocaptcha.verify.strict-bool",
+                "description": "verifyResponse() rejects missing success key",
+                "op": "verify_response",
+                "token": "tok-missing",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "{}"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=tok-missing",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "tok-missing"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_empty_string",
+            "ability": "nocaptcha.verify.empty",
+            "description": "verifyResponse('') returns false without an HTTP request",
+            "case": {
+                "id": "nocaptcha_verify_empty_string",
+                "ability": "nocaptcha.verify.empty",
+                "description": "verifyResponse('') returns false without an HTTP request",
+                "op": "verify_response",
+                "token": "",
+                "remote_ip": null
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 0
+            },
+            "requests": []
+        },
+        {
+            "id": "nocaptcha_verify_null_token",
+            "ability": "nocaptcha.verify.empty",
+            "description": "verifyResponse(null) returns false without an HTTP request",
+            "case": {
+                "id": "nocaptcha_verify_null_token",
+                "ability": "nocaptcha.verify.empty",
+                "description": "verifyResponse(null) returns false without an HTTP request",
+                "op": "verify_response",
+                "token": null,
+                "remote_ip": null
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 0
+            },
+            "requests": []
+        },
+        {
+            "id": "nocaptcha_verify_zero_string",
+            "ability": "nocaptcha.verify.empty",
+            "description": "verifyResponse('0') returns false without HTTP request in PHP because empty('0') is true",
+            "case": {
+                "id": "nocaptcha_verify_zero_string",
+                "ability": "nocaptcha.verify.empty",
+                "description": "verifyResponse('0') returns false without HTTP request in PHP because empty('0') is true",
+                "op": "verify_response",
+                "token": "0",
+                "remote_ip": null
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 0
+            },
+            "requests": []
+        },
+        {
+            "id": "nocaptcha_verify_whitespace_token",
+            "ability": "nocaptcha.verify.empty",
+            "description": "verifyResponse('   ') sends an HTTP request in PHP because empty('   ') is false",
+            "case": {
+                "id": "nocaptcha_verify_whitespace_token",
+                "ability": "nocaptcha.verify.empty",
+                "description": "verifyResponse('   ') sends an HTTP request in PHP because empty('   ') is false",
+                "op": "verify_response",
+                "token": "   ",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "{\"success\":false,\"error-codes\":[\"invalid-input-response\"]}"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=+++",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "   "
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_missing_secret",
+            "ability": "nocaptcha.config.secret",
+            "description": "verifyResponse() with null secret still sends HTTP request in PHP",
+            "case": {
+                "id": "nocaptcha_verify_missing_secret",
+                "ability": "nocaptcha.config.secret",
+                "description": "verifyResponse() with null secret still sends HTTP request in PHP",
+                "op": "verify_response",
+                "secret": null,
+                "token": "some-token",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "{\"success\":false,\"error-codes\":[\"missing-input-secret\"]}"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "response=some-token",
+                    "form_fields": {
+                        "response": "some-token"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_cache_replay",
+            "ability": "nocaptcha.verify.cache",
+            "description": "verifyResponse() caches verified tokens on the instance and returns true on second call without HTTP",
+            "case": {
+                "id": "nocaptcha_verify_cache_replay",
+                "ability": "nocaptcha.verify.cache",
+                "description": "verifyResponse() caches verified tokens on the instance and returns true on second call without HTTP",
+                "op": "verify_cache",
+                "token": "cached-token"
+            },
+            "output": {
+                "first": true,
+                "second": true,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=cached-token",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "cached-token"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_malformed_json",
+            "ability": "nocaptcha.verify.fail-closed",
+            "description": "verifyResponse() returns false on non-JSON 200 body",
+            "case": {
+                "id": "nocaptcha_verify_malformed_json",
+                "ability": "nocaptcha.verify.fail-closed",
+                "description": "verifyResponse() returns false on non-JSON 200 body",
+                "op": "verify_response",
+                "token": "tok-malformed",
+                "remote_ip": null,
+                "http_status": 200,
+                "http_body": "not json"
+            },
+            "output": {
+                "passed": false,
+                "exception": null,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=tok-malformed",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "tok-malformed"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_http_500",
+            "ability": "nocaptcha.verify.fail-closed",
+            "description": "verifyResponse() throws Guzzle ServerException on HTTP 500 in PHP",
+            "case": {
+                "id": "nocaptcha_verify_http_500",
+                "ability": "nocaptcha.verify.fail-closed",
+                "description": "verifyResponse() throws Guzzle ServerException on HTTP 500 in PHP",
+                "op": "verify_response",
+                "token": "tok-500",
+                "remote_ip": null,
+                "http_status": 500,
+                "http_body": "{\"success\":true}"
+            },
+            "output": {
+                "passed": null,
+                "exception": "GuzzleHttp\\Exception\\ServerException",
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=tok-500",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "tok-500"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_http_400",
+            "ability": "nocaptcha.verify.fail-closed",
+            "description": "verifyResponse() throws Guzzle ClientException on HTTP 400 in PHP",
+            "case": {
+                "id": "nocaptcha_verify_http_400",
+                "ability": "nocaptcha.verify.fail-closed",
+                "description": "verifyResponse() throws Guzzle ClientException on HTTP 400 in PHP",
+                "op": "verify_response",
+                "token": "tok-400",
+                "remote_ip": null,
+                "http_status": 400,
+                "http_body": "{\"success\":false}"
+            },
+            "output": {
+                "passed": null,
+                "exception": "GuzzleHttp\\Exception\\ClientException",
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=tok-400",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "tok-400"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_connection_error",
+            "ability": "nocaptcha.verify.fail-closed",
+            "description": "verifyResponse() throws Guzzle ConnectException on transport error in PHP",
+            "case": {
+                "id": "nocaptcha_verify_connection_error",
+                "ability": "nocaptcha.verify.fail-closed",
+                "description": "verifyResponse() throws Guzzle ConnectException on transport error in PHP",
+                "op": "verify_response",
+                "token": "tok-conn-err",
+                "remote_ip": null,
+                "http_error": "connect"
+            },
+            "output": {
+                "passed": null,
+                "exception": "GuzzleHttp\\Exception\\ConnectException",
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=tok-conn-err",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "tok-conn-err"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_http_302",
+            "ability": "nocaptcha.verify.fail-closed",
+            "description": "verifyResponse() follows HTTP 302 redirect via Guzzle in PHP",
+            "case": {
+                "id": "nocaptcha_verify_http_302",
+                "ability": "nocaptcha.verify.fail-closed",
+                "description": "verifyResponse() follows HTTP 302 redirect via Guzzle in PHP",
+                "op": "verify_redirect",
+                "token": "tok-redirect"
+            },
+            "output": {
+                "passed": true,
+                "http_requests": 2
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=tok-redirect",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "tok-redirect"
+                    }
+                },
+                {
+                    "method": "GET",
+                    "uri": "https://example.test/redirected",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "",
+                    "form_fields": []
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_request_helper",
+            "ability": "nocaptcha.verify.request-helper",
+            "description": "verifyRequest() extracts g-recaptcha-response and client IP from Request",
+            "case": {
+                "id": "nocaptcha_verify_request_helper",
+                "ability": "nocaptcha.verify.request-helper",
+                "description": "verifyRequest() extracts g-recaptcha-response and client IP from Request",
+                "op": "verify_request",
+                "token": "req-helper-token",
+                "remote_ip": "198.51.100.77",
+                "http_status": 200,
+                "http_body": "{\"success\":true}"
+            },
+            "output": {
+                "passed": true,
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v2-secret&response=req-helper-token&remoteip=198.51.100.77",
+                    "form_fields": {
+                        "secret": "synthetic-v2-secret",
+                        "response": "req-helper-token",
+                        "remoteip": "198.51.100.77"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "nocaptcha_verify_request_helper_missing",
+            "ability": "nocaptcha.verify.request-helper",
+            "description": "verifyRequest() returns false without HTTP request when g-recaptcha-response is absent",
+            "case": {
+                "id": "nocaptcha_verify_request_helper_missing",
+                "ability": "nocaptcha.verify.request-helper",
+                "description": "verifyRequest() returns false without HTTP request when g-recaptcha-response is absent",
+                "op": "verify_request",
+                "token": null,
+                "remote_ip": "198.51.100.77"
+            },
+            "output": {
+                "passed": false,
+                "http_requests": 0
+            },
+            "requests": []
+        }
+    ]
+}

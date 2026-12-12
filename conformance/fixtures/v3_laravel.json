@@ -1,0 +1,383 @@
+{
+    "group": "v3_laravel",
+    "description": "josiasmontag/laravel-recaptchav3 config defaults, service provider, recaptchav3 rule, messages, and facade mocking",
+    "cases": [
+        {
+            "id": "v3_config_defaults",
+            "ability": "v3.config.origin",
+            "description": "Default config('recaptchav3') has Google origin and empty sitekey, secret, and locale",
+            "case": {
+                "id": "v3_config_defaults",
+                "ability": "v3.config.origin",
+                "description": "Default config('recaptchav3') has Google origin and empty sitekey, secret, and locale",
+                "op": "config_defaults"
+            },
+            "output": {
+                "origin": "https://www.google.com/recaptcha",
+                "sitekey": "",
+                "secret": "",
+                "locale": ""
+            }
+        },
+        {
+            "id": "v3_provider_singleton",
+            "ability": "v3.provider.singleton",
+            "description": "RecaptchaV3ServiceProvider registers RecaptchaV3 as a singleton reachable through the facade",
+            "case": {
+                "id": "v3_provider_singleton",
+                "ability": "v3.provider.singleton",
+                "description": "RecaptchaV3ServiceProvider registers RecaptchaV3 as a singleton reachable through the facade",
+                "op": "provider_singleton"
+            },
+            "output": {
+                "class": "Lunaweb\\RecaptchaV3\\RecaptchaV3",
+                "same_instance": true,
+                "facade_matches_singleton": true
+            }
+        },
+        {
+            "id": "v3_rule_pass_custom_score",
+            "ability": "v3.rule.recaptchav3",
+            "description": "recaptchav3:register,0.3 passes when score is 0.4",
+            "case": {
+                "id": "v3_rule_pass_custom_score",
+                "ability": "v3.rule.recaptchav3",
+                "description": "recaptchav3:register,0.3 passes when score is 0.4",
+                "op": "rule",
+                "rules": "required|recaptchav3:register,0.3",
+                "input": {
+                    "g-recaptcha-response": "valid_token"
+                },
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.4,\"action\":\"register\"}"
+            },
+            "output": {
+                "passes": true,
+                "errors": [],
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=valid_token&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "valid_token",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_rule_pass_default_threshold_boundary",
+            "ability": "v3.rule.recaptchav3",
+            "description": "recaptchav3:register defaults to 0.5 and passes at exact boundary 0.5",
+            "case": {
+                "id": "v3_rule_pass_default_threshold_boundary",
+                "ability": "v3.rule.recaptchav3",
+                "description": "recaptchav3:register defaults to 0.5 and passes at exact boundary 0.5",
+                "op": "rule",
+                "rules": "required|recaptchav3:register",
+                "input": {
+                    "g-recaptcha-response": "boundary_token"
+                },
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.5,\"action\":\"register\"}"
+            },
+            "output": {
+                "passes": true,
+                "errors": [],
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=boundary_token&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "boundary_token",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_rule_fail_below_default_threshold",
+            "ability": "v3.rule.recaptchav3",
+            "description": "recaptchav3:register fails with validation.recaptchav3 when score 0.49 is below default 0.5",
+            "case": {
+                "id": "v3_rule_fail_below_default_threshold",
+                "ability": "v3.rule.recaptchav3",
+                "description": "recaptchav3:register fails with validation.recaptchav3 when score 0.49 is below default 0.5",
+                "op": "rule",
+                "rules": "required|recaptchav3:register",
+                "input": {
+                    "g-recaptcha-response": "low_score_token"
+                },
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.49,\"action\":\"register\"}"
+            },
+            "output": {
+                "passes": false,
+                "errors": {
+                    "g-recaptcha-response": [
+                        "validation.recaptchav3"
+                    ]
+                },
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=low_score_token&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "low_score_token",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_rule_fail_custom_message",
+            "ability": "v3.rule.recaptchav3",
+            "description": "recaptchav3 rule uses custom validation message when provided",
+            "case": {
+                "id": "v3_rule_fail_custom_message",
+                "ability": "v3.rule.recaptchav3",
+                "description": "recaptchav3 rule uses custom validation message when provided",
+                "op": "rule",
+                "rules": "required|recaptchav3:register,0.5",
+                "input": {
+                    "g-recaptcha-response": "bad_token"
+                },
+                "messages": {
+                    "g-recaptcha-response.recaptchav3": "Captcha error message"
+                },
+                "http_status": 200,
+                "http_body": "{\"success\":false,\"error-codes\":[\"invalid-input-response\"]}"
+            },
+            "output": {
+                "passes": false,
+                "errors": {
+                    "g-recaptcha-response": [
+                        "Captcha error message"
+                    ]
+                },
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=bad_token&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "bad_token",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_rule_fail_action_mismatch",
+            "ability": "v3.rule.recaptchav3",
+            "description": "recaptchav3:register,0.5 fails when response action is login",
+            "case": {
+                "id": "v3_rule_fail_action_mismatch",
+                "ability": "v3.rule.recaptchav3",
+                "description": "recaptchav3:register,0.5 fails when response action is login",
+                "op": "rule",
+                "rules": "required|recaptchav3:register,0.5",
+                "input": {
+                    "g-recaptcha-response": "wrong_action_token"
+                },
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.9,\"action\":\"login\"}"
+            },
+            "output": {
+                "passes": false,
+                "errors": {
+                    "g-recaptcha-response": [
+                        "validation.recaptchav3"
+                    ]
+                },
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=wrong_action_token&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "wrong_action_token",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_rule_zero_score_zero_threshold",
+            "ability": "v3.verify.score",
+            "description": "PHP rule fails when score is 0.0 and minScore is 0.0 because ($score && $score >= $minScore) treats 0.0 as falsy",
+            "case": {
+                "id": "v3_rule_zero_score_zero_threshold",
+                "ability": "v3.verify.score",
+                "description": "PHP rule fails when score is 0.0 and minScore is 0.0 because ($score && $score >= $minScore) treats 0.0 as falsy",
+                "op": "rule",
+                "rules": "required|recaptchav3:register,0.0",
+                "input": {
+                    "g-recaptcha-response": "zero_score_token"
+                },
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.0,\"action\":\"register\"}"
+            },
+            "output": {
+                "passes": false,
+                "errors": {
+                    "g-recaptcha-response": [
+                        "validation.recaptchav3"
+                    ]
+                },
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=zero_score_token&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "zero_score_token",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_rule_missing_without_required",
+            "ability": "v3.rule.recaptchav3.implicit",
+            "description": "recaptchav3 without required passes in PHP when field is missing because extend() is non-implicit",
+            "case": {
+                "id": "v3_rule_missing_without_required",
+                "ability": "v3.rule.recaptchav3.implicit",
+                "description": "recaptchav3 without required passes in PHP when field is missing because extend() is non-implicit",
+                "op": "rule",
+                "rules": "recaptchav3:register,0.5",
+                "input": []
+            },
+            "output": {
+                "passes": true,
+                "errors": [],
+                "http_requests": 0
+            },
+            "requests": []
+        },
+        {
+            "id": "v3_rule_empty_without_required",
+            "ability": "v3.rule.recaptchav3.implicit",
+            "description": "recaptchav3 without required passes in PHP when field is empty string",
+            "case": {
+                "id": "v3_rule_empty_without_required",
+                "ability": "v3.rule.recaptchav3.implicit",
+                "description": "recaptchav3 without required passes in PHP when field is empty string",
+                "op": "rule",
+                "rules": "recaptchav3:register,0.5",
+                "input": {
+                    "g-recaptcha-response": ""
+                }
+            },
+            "output": {
+                "passes": true,
+                "errors": [],
+                "http_requests": 0
+            },
+            "requests": []
+        },
+        {
+            "id": "v3_rule_non_numeric_threshold",
+            "ability": "v3.rule.recaptchav3.implicit",
+            "description": "PHP casts non-numeric threshold 'abc' to 0.0 with (float), allowing any positive score",
+            "case": {
+                "id": "v3_rule_non_numeric_threshold",
+                "ability": "v3.rule.recaptchav3.implicit",
+                "description": "PHP casts non-numeric threshold 'abc' to 0.0 with (float), allowing any positive score",
+                "op": "rule",
+                "rules": "required|recaptchav3:register,abc",
+                "input": {
+                    "g-recaptcha-response": "low_token"
+                },
+                "http_status": 200,
+                "http_body": "{\"success\":true,\"score\":0.1,\"action\":\"register\"}"
+            },
+            "output": {
+                "passes": true,
+                "errors": [],
+                "http_requests": 1
+            },
+            "requests": [
+                {
+                    "method": "POST",
+                    "uri": "https://www.google.com/recaptcha/api/siteverify",
+                    "content_type": "application/x-www-form-urlencoded",
+                    "raw_body": "secret=synthetic-v3-secret&response=low_token&remoteip=127.0.0.1",
+                    "form_fields": {
+                        "secret": "synthetic-v3-secret",
+                        "response": "low_token",
+                        "remoteip": "127.0.0.1"
+                    }
+                }
+            ]
+        },
+        {
+            "id": "v3_testing_facade_mock_pass",
+            "ability": "v3.testing.fake",
+            "description": "RecaptchaV3::shouldReceive('verify')->andReturn(1.0) passes recaptchav3 rule without HTTP",
+            "case": {
+                "id": "v3_testing_facade_mock_pass",
+                "ability": "v3.testing.fake",
+                "description": "RecaptchaV3::shouldReceive('verify')->andReturn(1.0) passes recaptchav3 rule without HTTP",
+                "op": "facade_mock",
+                "action": "register",
+                "min_score": "0.5",
+                "mock_return": 1.0
+            },
+            "output": {
+                "passes": true,
+                "errors": []
+            }
+        },
+        {
+            "id": "v3_testing_facade_mock_fail",
+            "ability": "v3.testing.fake",
+            "description": "RecaptchaV3::shouldReceive('verify')->andReturn(false) fails recaptchav3 rule without HTTP",
+            "case": {
+                "id": "v3_testing_facade_mock_fail",
+                "ability": "v3.testing.fake",
+                "description": "RecaptchaV3::shouldReceive('verify')->andReturn(false) fails recaptchav3 rule without HTTP",
+                "op": "facade_mock",
+                "action": "register",
+                "min_score": "0.5",
+                "mock_return": false
+            },
+            "output": {
+                "passes": false,
+                "errors": {
+                    "g-recaptcha-response": [
+                        "validation.recaptchav3"
+                    ]
+                }
+            }
+        }
+    ]
+}

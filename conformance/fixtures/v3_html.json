@@ -1,0 +1,176 @@
+{
+    "group": "v3_html",
+    "description": "josiasmontag/laravel-recaptchav3 sitekey, initJs, field HTML, config origin/locale, and escaping",
+    "cases": [
+        {
+            "id": "v3_sitekey",
+            "ability": "v3.html.sitekey",
+            "description": "RecaptchaV3::sitekey() returns configured sitekey",
+            "case": {
+                "id": "v3_sitekey",
+                "ability": "v3.html.sitekey",
+                "description": "RecaptchaV3::sitekey() returns configured sitekey",
+                "op": "sitekey"
+            },
+            "output": "synthetic-v3-sitekey"
+        },
+        {
+            "id": "v3_init_js_default",
+            "ability": "v3.html.init-js",
+            "description": "RecaptchaV3::initJs() with default origin and empty locale",
+            "case": {
+                "id": "v3_init_js_default",
+                "ability": "v3.html.init-js",
+                "description": "RecaptchaV3::initJs() with default origin and empty locale",
+                "op": "init_js"
+            },
+            "output": "<script src=\"https://www.google.com/recaptcha/api.js?hl=&render=synthetic-v3-sitekey\"></script>"
+        },
+        {
+            "id": "v3_init_js_custom_locale",
+            "ability": "v3.html.init-js",
+            "description": "RecaptchaV3::initJs() with configured locale",
+            "case": {
+                "id": "v3_init_js_custom_locale",
+                "ability": "v3.html.init-js",
+                "description": "RecaptchaV3::initJs() with configured locale",
+                "op": "init_js",
+                "locale": "ar"
+            },
+            "output": "<script src=\"https://www.google.com/recaptcha/api.js?hl=ar&render=synthetic-v3-sitekey\"></script>"
+        },
+        {
+            "id": "v3_init_js_null_locale_fallback",
+            "ability": "v3.config.locale",
+            "description": "When recaptchav3.locale is null, constructor falls back to app locale",
+            "case": {
+                "id": "v3_init_js_null_locale_fallback",
+                "ability": "v3.config.locale",
+                "description": "When recaptchav3.locale is null, constructor falls back to app locale",
+                "op": "init_js",
+                "locale": null,
+                "app_locale": "de"
+            },
+            "output": "<script src=\"https://www.google.com/recaptcha/api.js?hl=de&render=synthetic-v3-sitekey\"></script>"
+        },
+        {
+            "id": "v3_init_js_custom_origin",
+            "ability": "v3.config.origin",
+            "description": "RecaptchaV3::initJs() respects custom recaptcha.net origin",
+            "case": {
+                "id": "v3_init_js_custom_origin",
+                "ability": "v3.config.origin",
+                "description": "RecaptchaV3::initJs() respects custom recaptcha.net origin",
+                "op": "init_js",
+                "origin": "https://www.recaptcha.net/recaptcha",
+                "locale": "en"
+            },
+            "output": "<script src=\"https://www.recaptcha.net/recaptcha/api.js?hl=en&render=synthetic-v3-sitekey\"></script>"
+        },
+        {
+            "id": "v3_init_js_empty_sitekey",
+            "ability": "v3.config.sitekey",
+            "description": "RecaptchaV3::initJs() with empty sitekey renders empty render= param in PHP",
+            "case": {
+                "id": "v3_init_js_empty_sitekey",
+                "ability": "v3.config.sitekey",
+                "description": "RecaptchaV3::initJs() with empty sitekey renders empty render= param in PHP",
+                "op": "init_js",
+                "sitekey": ""
+            },
+            "output": "<script src=\"https://www.google.com/recaptcha/api.js?hl=&render=\"></script>"
+        },
+        {
+            "id": "v3_field_default_name",
+            "ability": "v3.html.field",
+            "description": "RecaptchaV3::field('register') uses default field name g-recaptcha-response",
+            "case": {
+                "id": "v3_field_default_name",
+                "ability": "v3.html.field",
+                "description": "RecaptchaV3::field('register') uses default field name g-recaptcha-response",
+                "op": "field",
+                "action": "register"
+            },
+            "output": {
+                "field_name": "g-recaptcha-response",
+                "id_prefix": "g-recaptcha-response-",
+                "id_in_script_matches_input": true,
+                "html_normalized": "<input type=\"hidden\" name=\"g-recaptcha-response\" id=\"g-recaptcha-response-<UNIQID>\"><script>\n  grecaptcha.ready(function() {\n      grecaptcha.execute('synthetic-v3-sitekey', {action: 'register'}).then(function(token) {\n         document.getElementById('g-recaptcha-response-<UNIQID>').value = token;\n      });\n  });\n  </script>"
+            }
+        },
+        {
+            "id": "v3_field_custom_name",
+            "ability": "v3.html.field",
+            "description": "RecaptchaV3::field('checkout', 'captcha_token') uses custom field name",
+            "case": {
+                "id": "v3_field_custom_name",
+                "ability": "v3.html.field",
+                "description": "RecaptchaV3::field('checkout', 'captcha_token') uses custom field name",
+                "op": "field",
+                "action": "checkout",
+                "name": "captcha_token"
+            },
+            "output": {
+                "field_name": "captcha_token",
+                "id_prefix": "captcha_token-",
+                "id_in_script_matches_input": true,
+                "html_normalized": "<input type=\"hidden\" name=\"captcha_token\" id=\"captcha_token-<UNIQID>\"><script>\n  grecaptcha.ready(function() {\n      grecaptcha.execute('synthetic-v3-sitekey', {action: 'checkout'}).then(function(token) {\n         document.getElementById('captcha_token-<UNIQID>').value = token;\n      });\n  });\n  </script>"
+            }
+        },
+        {
+            "id": "v3_field_slash_action",
+            "ability": "v3.html.field",
+            "description": "RecaptchaV3::field('auth/login') accepts slash in action name",
+            "case": {
+                "id": "v3_field_slash_action",
+                "ability": "v3.html.field",
+                "description": "RecaptchaV3::field('auth/login') accepts slash in action name",
+                "op": "field",
+                "action": "auth/login"
+            },
+            "output": {
+                "field_name": "g-recaptcha-response",
+                "id_prefix": "g-recaptcha-response-",
+                "id_in_script_matches_input": true,
+                "html_normalized": "<input type=\"hidden\" name=\"g-recaptcha-response\" id=\"g-recaptcha-response-<UNIQID>\"><script>\n  grecaptcha.ready(function() {\n      grecaptcha.execute('synthetic-v3-sitekey', {action: 'auth/login'}).then(function(token) {\n         document.getElementById('g-recaptcha-response-<UNIQID>').value = token;\n      });\n  });\n  </script>"
+            }
+        },
+        {
+            "id": "v3_field_unescaped_action",
+            "ability": "v3.html.field",
+            "description": "RecaptchaV3::field() does not escape quotes or script tags in action in PHP",
+            "case": {
+                "id": "v3_field_unescaped_action",
+                "ability": "v3.html.field",
+                "description": "RecaptchaV3::field() does not escape quotes or script tags in action in PHP",
+                "op": "field",
+                "action": "reg'});alert(1);//"
+            },
+            "output": {
+                "field_name": "g-recaptcha-response",
+                "id_prefix": "g-recaptcha-response-",
+                "id_in_script_matches_input": true,
+                "html_normalized": "<input type=\"hidden\" name=\"g-recaptcha-response\" id=\"g-recaptcha-response-<UNIQID>\"><script>\n  grecaptcha.ready(function() {\n      grecaptcha.execute('synthetic-v3-sitekey', {action: 'reg'});alert(1);//'}).then(function(token) {\n         document.getElementById('g-recaptcha-response-<UNIQID>').value = token;\n      });\n  });\n  </script>"
+            }
+        },
+        {
+            "id": "v3_field_unescaped_name",
+            "ability": "v3.html.field",
+            "description": "RecaptchaV3::field() does not escape quotes in field name in PHP",
+            "case": {
+                "id": "v3_field_unescaped_name",
+                "ability": "v3.html.field",
+                "description": "RecaptchaV3::field() does not escape quotes in field name in PHP",
+                "op": "field",
+                "action": "register",
+                "name": "tok\" onclick=\"alert(1)"
+            },
+            "output": {
+                "field_name": "tok\" onclick=\"alert(1)",
+                "id_prefix": "tok\" onclick=\"alert(1)-",
+                "id_in_script_matches_input": true,
+                "html_normalized": "<input type=\"hidden\" name=\"tok\" onclick=\"alert(1)\" id=\"tok\" onclick=\"alert(1)-<UNIQID>\"><script>\n  grecaptcha.ready(function() {\n      grecaptcha.execute('synthetic-v3-sitekey', {action: 'register'}).then(function(token) {\n         document.getElementById('tok\" onclick=\"alert(1)-<UNIQID>').value = token;\n      });\n  });\n  </script>"
+            }
+        }
+    ]
+}

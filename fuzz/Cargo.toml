@@ -1,0 +1,47 @@
+[package]
+name = "laravel-rust-recaptcha-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+laravel-rust-recaptcha-core = { path = "../crates/laravel-rust-recaptcha-core" }
+
+[[bin]]
+name = "parse_reply"
+path = "fuzz_targets/parse_reply.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "text_inputs"
+path = "fuzz_targets/text_inputs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "origin"
+path = "fuzz_targets/origin.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "html_v2"
+path = "fuzz_targets/html_v2.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "html_v3"
+path = "fuzz_targets/html_v3.rs"
+test = false
+doc = false
+bench = false

@@ -24,15 +24,20 @@ php = "8.5"
 
 [environment.packages]
 "anhskohbo/no-captcha" = "3.8.0"
+"guzzlehttp/guzzle" = "7.18.0"
 "josiasmontag/laravel-recaptchav3" = "1.0.5"
+"laravel/framework" = "v13.46.0"
+"orchestra/testbench" = "v11.4.0"
+"phpunit/phpunit" = "13.4.8"
 
 [regenerate]
 setup = "install-php-extensions @composer >/dev/null"
 command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
+hand_maintained = ["conformance/fixtures/differences.json"]
 
 [fixtures]
-count = 0
+count = 105
 source = "self"
 
 [parity]
@@ -44,8 +49,12 @@ verified = 2026-12-12
 [[ability]]
 id = "nocaptcha.constants"
 upstream = "NoCaptcha::CLIENT_API and NoCaptcha::VERIFY_URL"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_constants_match_php",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_constants",
+]
 
 [[ability]]
 id = "nocaptcha.config.secret"
@@ -68,80 +77,150 @@ core = false
 [[ability]]
 id = "nocaptcha.js.link"
 upstream = "NoCaptcha::getJsLink($lang = null, $callback = false, $onLoadClass = 'onloadCallBack')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_js_links_match_php",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_js_link_default",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_js_link_lang_and_callback",
+]
 
 [[ability]]
 id = "nocaptcha.js.render"
 upstream = "NoCaptcha::renderJs($lang = null, $callback = false, $onLoadClass = 'onloadCallBack')"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP interpolates getJsLink() into the script src attribute without escaping `&`. The port HTML-escapes the src attribute (`&amp;`), validates callback names as JavaScript identifiers, and supports an optional CSP nonce."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_render_js_escapes_src_and_matches_single_param_cases",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_js_render_default",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_js_render_callback",
+]
 
 [[ability]]
 id = "nocaptcha.html.display"
 upstream = "NoCaptcha::display($attributes = [])"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_display_and_widget_match_php",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_display_default",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_display_merges_class",
+]
 
 [[ability]]
 id = "nocaptcha.html.display-widget"
 upstream = "NoCaptcha::displayWidget($attributes = [])"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_display_and_widget_match_php",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_display_widget_alias",
+]
 
 [[ability]]
 id = "nocaptcha.html.display-submit"
 upstream = "NoCaptcha::displaySubmit($formIdentifier, $text = 'submit', $attributes = [])"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_display_submit_matches_php_for_safe_inputs",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_submit_default",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_submit_custom_callback",
+]
 
 [[ability]]
 id = "nocaptcha.html.escaping"
 upstream = "NoCaptcha::buildAttributes() and displaySubmit() HTML/JS escaping"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP concatenates attribute names, values, site keys, button text, and form identifiers without HTML or JavaScript escaping. The port HTML-escapes every attribute, site key, and label, rejects `on*` and reserved attributes, and restricts form identifiers and callback names."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_html_escaping_diverges_safely_from_php",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_escape_display_attr",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_escape_submit_form_id",
+]
 
 [[ability]]
 id = "nocaptcha.verify.request"
 upstream = "NoCaptcha::sendRequestVerify() POST form fields (secret, response, remoteip)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_verify_matches_php_and_hardens_edge_cases",
+  "crates/laravel-rust-recaptcha-core/src/request.rs::encodes_form_fields_in_php_order",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_request_fields_with_ip",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_request_fields_no_ip",
+]
 
 [[ability]]
 id = "nocaptcha.verify.empty"
 upstream = "NoCaptcha::verifyResponse($response) empty/blank/invalid token handling"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP checks `empty($response)`, which rejects the literal string `0` while forwarding whitespace, control characters, and oversized tokens. The port rejects empty, whitespace-only, non-printable-ASCII, and >2048-byte tokens locally before any network call while accepting `0` as a token string."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_verify_matches_php_and_hardens_edge_cases",
+  "crates/laravel-rust-recaptcha-core/src/request.rs::rejects_invalid_tokens_and_accepts_zero",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_empty_string",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_zero_string",
+]
 
 [[ability]]
 id = "nocaptcha.verify.success"
 upstream = "NoCaptcha::verifyResponse() HTTP 200 with success === true"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_verify_matches_php_and_hardens_edge_cases",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_success",
+]
 
 [[ability]]
 id = "nocaptcha.verify.failure"
 upstream = "NoCaptcha::verifyResponse() HTTP 200 with success: false and error-codes"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_verify_matches_php_and_hardens_edge_cases",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_failure_codes",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_failure_timeout_duplicate",
+]
 
 [[ability]]
 id = "nocaptcha.verify.strict-bool"
 upstream = "NoCaptcha::verifyResponse() strict boolean success === true check"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_verify_matches_php_and_hardens_edge_cases",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_strict_bool_string_true",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_strict_bool_int_one",
+]
 
 [[ability]]
 id = "nocaptcha.verify.cache"
 upstream = "NoCaptcha::$verifiedResponses in-memory verified response cache"
-status = "planned"
+status = "diverged"
 core = false
+reason = "PHP caches verified tokens in an unbounded array on the singleton with loose `in_array`, which allows cross-request replay and unbounded memory growth in a long-lived server. The port never caches verified tokens on the verifier."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_verify_matches_php_and_hardens_edge_cases",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_cache_replay",
+]
 
 [[ability]]
 id = "nocaptcha.verify.fail-closed"
 upstream = "NoCaptcha::verifyResponse() transport error, non-200 status, redirect, malformed/oversized body"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP throws Guzzle exceptions on transport and non-200 errors, follows HTTP redirects, and returns false on malformed JSON. The port refuses redirects, caps response bodies at 64 KiB, rejects duplicate JSON keys and malformed payloads, and fails closed with internal-error."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_verify_matches_php_and_hardens_edge_cases",
+  "crates/laravel-rust-recaptcha-core/src/response.rs::rejects_non_200_oversized_malformed_and_duplicate_keys",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_malformed_json",
+  "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_http_500",
+]
 
 [[ability]]
 id = "nocaptcha.verify.request-helper"
@@ -214,50 +293,96 @@ core = true
 [[ability]]
 id = "v3.html.init-js"
 upstream = "RecaptchaV3::initJs()"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP concatenates origin, locale, and sitekey raw with an unescaped `&` in the script src attribute. The port validates the origin and locale, URL-encodes parameters, HTML-escapes `&` to `&amp;`, and supports an optional CSP nonce."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_html_init_js_and_field_match_and_escape",
+  "conformance/fixtures/v3_html.json#v3_init_js_default",
+  "conformance/fixtures/v3_html.json#v3_init_js_custom_origin",
+]
 
 [[ability]]
 id = "v3.html.field"
 upstream = "RecaptchaV3::field($action, $name = 'g-recaptcha-response')"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP generates IDs with `uniqid()` and interpolates field name, site key, action, and ID raw into HTML and inline JavaScript. The port validates action, name, and ID, HTML-escapes attributes, escapes JavaScript string literals, uses explicit or random hex IDs, and supports an optional CSP nonce."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_html_init_js_and_field_match_and_escape",
+  "conformance/fixtures/v3_html.json#v3_field_default_name",
+  "conformance/fixtures/v3_html.json#v3_field_unescaped_action",
+]
 
 [[ability]]
 id = "v3.verify.request"
 upstream = "RecaptchaV3::verify() POST {origin}/api/siteverify form fields"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_verify_matches_php_and_enforces_strict_action_and_score",
+  "conformance/fixtures/v3_verify.json#v3_verify_request_default_origin",
+  "conformance/fixtures/v3_verify.json#v3_verify_request_custom_origin",
+]
 
 [[ability]]
 id = "v3.verify.success"
 upstream = "RecaptchaV3::verify() HTTP 200 with success === true and numeric score"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_verify_matches_php_and_enforces_strict_action_and_score",
+  "conformance/fixtures/v3_verify.json#v3_verify_success_no_action",
+]
 
 [[ability]]
 id = "v3.verify.failure"
 upstream = "RecaptchaV3::verify() HTTP 200 with success: false or missing score"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_verify_matches_php_and_enforces_strict_action_and_score",
+  "conformance/fixtures/v3_verify.json#v3_verify_failure_invalid_token",
+  "conformance/fixtures/v3_verify.json#v3_verify_failure_missing_score",
+]
 
 [[ability]]
 id = "v3.verify.action"
 upstream = "RecaptchaV3::verify($token, $action) action comparison"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP checks `if ($action && ...)` with loose `!=`, skipping falsy actions such as `0` and equating loosely equal strings like `01` and `1`. The port compares every expected action with strict string equality."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_verify_matches_php_and_enforces_strict_action_and_score",
+  "crates/laravel-rust-recaptcha-core/src/response.rs::v3_checks_action_strictly_and_handles_zero_score",
+  "conformance/fixtures/v3_verify.json#v3_verify_action_loose_comparison",
+  "conformance/fixtures/v3_verify.json#v3_verify_action_falsy_zero",
+]
 
 [[ability]]
 id = "v3.verify.score"
 upstream = "RecaptchaV3::verify() score bounds and 0.0 threshold comparison"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP returns any non-null score value without type or range checks and treats score `0.0` as falsy in `$score && $score >= $minScore`. The port requires a finite JSON number in `0.0..=1.0` and evaluates `score >= min_score` cleanly at `0.0`."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_verify_matches_php_and_enforces_strict_action_and_score",
+  "crates/laravel-rust-recaptcha-core/src/response.rs::v3_checks_action_strictly_and_handles_zero_score",
+  "conformance/fixtures/v3_verify.json#v3_verify_score_out_of_range",
+  "conformance/fixtures/v3_verify.json#v3_verify_score_string",
+]
 
 [[ability]]
 id = "v3.verify.fail-closed"
 upstream = "RecaptchaV3::verify() transport error, non-200 status, redirect, malformed/oversized body"
-status = "planned"
+status = "diverged"
 core = true
+reason = "PHP throws Guzzle exceptions on transport and non-200 errors, follows HTTP redirects, and returns false on malformed JSON. The port refuses redirects, caps response bodies at 64 KiB, rejects duplicate JSON keys and malformed payloads, and fails closed with internal-error."
+tests = [
+  "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_verify_matches_php_and_enforces_strict_action_and_score",
+  "conformance/fixtures/v3_verify.json#v3_verify_malformed_json",
+  "conformance/fixtures/v3_verify.json#v3_verify_http_500",
+]
 
 [[ability]]
 id = "v3.rule.recaptchav3"
