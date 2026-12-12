@@ -1,0 +1,80 @@
+# Package home page on oss.bowerbird.si (read at a pinned commit).
+
+tagline = "Google reCAPTCHA v2 and v3 for Laravel for Rust."
+lead = "Port of anhskohbo/no-captcha and josiasmontag/laravel-recaptchav3 in one crate. Renders escaped widget, submit-button, and v3 field markup, verifies tokens over one shared HTTP client, and fails closed on errors."
+install = "cargo add --git https://github.com/bowerbird-si/laravel-rust-recaptcha laravel-rust-recaptcha"
+
+[[feature]]
+title = "Both v2 and v3 in one crate"
+text = "Covers `anhskohbo/no-captcha` 3.8.0 (checkbox and invisible v2) and `josiasmontag/laravel-recaptchav3` 1.0.5 (v3 actions and scores) over one shared `siteverify` HTTP client."
+
+[[feature]]
+title = "PHP is the oracle"
+text = "Both pinned PHP packages run 105 deterministic cases in a pinned PHP 8.5 environment. Every ability in `parity.toml` is tested or recorded as a deliberate difference."
+
+[[feature]]
+title = "Fails closed"
+text = "A token passes only on an HTTP 200 JSON object within 64 KiB with no duplicate keys and a strict boolean `success`. Redirects, timeouts, and malformed replies fail closed."
+
+[[feature]]
+title = "Escaped HTML and CSP nonces"
+text = "Every site key, attribute value, URL, button label, and inline script literal is validated or escaped. Script tags inherit the active request's CSP nonce automatically."
+
+[[feature]]
+title = "Implicit validation rules"
+text = "`Captcha` and `RecaptchaV3` are implicit rules: missing, blank, or non-string tokens fail locally without a network call, even when `required` is omitted."
+
+[[feature]]
+title = "Testing fake"
+text = "`testing::fake()` controls v2 passes, failures, and v3 scores and actions without network calls. It installs only when `APP_ENV=testing`."
+
+[[example]]
+title = "Protect v2 and v3 forms"
+text = "Register `RecaptchaServiceProvider` and validate tokens with `Captcha` or `RecaptchaV3`."
+lang = "rust"
+code = """
+use laravel::prelude::*;
+use laravel_rust_recaptcha::{Captcha, RecaptchaV3};
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct ContactForm {
+    #[serde(rename = "g-recaptcha-response")]
+    #[validate(Captcha::new())]
+    pub captcha: String,
+    #[validate(required, max_length(2000))]
+    pub message: String,
+}
+
+#[laravel::input]
+#[validate(anyone)]
+pub struct RegisterForm {
+    #[serde(rename = "g-recaptcha-response")]
+    #[validate(RecaptchaV3::new("register").min_score(0.5))]
+    pub captcha: String,
+    #[validate(required, email)]
+    pub email: String,
+}
+"""
+
+[[example]]
+title = "Render widgets in MiniJinja"
+text = "Load the script tag in the page head and place the v2 widget or v3 hidden field inside the form."
+lang = "html"
+code = """
+{{ recaptcha_js(lang="en") }}
+<form method="post" action="/contact">
+    {{ csrf_field() }}
+    <textarea name="message"></textarea>
+    {{ recaptcha_widget(data_theme="dark") }}
+    <button type="submit">Send</button>
+</form>
+
+{{ recaptchav3_js() }}
+<form method="post" action="/register">
+    {{ csrf_field() }}
+    <input type="email" name="email">
+    {{ recaptchav3_field("register") }}
+    <button type="submit">Register</button>
+</form>
+"""
