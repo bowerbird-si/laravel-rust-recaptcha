@@ -15,7 +15,7 @@ Add the crate next to `laravel-rust`:
 ```toml
 [dependencies]
 laravel-rust = "0.3"
-laravel-rust-recaptcha = { git = "https://github.com/bowerbird-si/laravel-rust-recaptcha" }
+laravel-rust-recaptcha = "0.1"
 ```
 
 `laravel-rust-recaptcha` re-exports every public type from `laravel-rust-recaptcha-core`, so applications depend on one crate.

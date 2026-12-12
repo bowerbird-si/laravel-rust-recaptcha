@@ -2,7 +2,8 @@
 
 tagline = "Google reCAPTCHA v2 and v3 for Laravel for Rust."
 lead = "Port of anhskohbo/no-captcha and josiasmontag/laravel-recaptchav3 in one crate. Renders escaped widget, submit-button, and v3 field markup, verifies tokens over one shared HTTP client, and fails closed on errors."
-install = "cargo add --git https://github.com/bowerbird-si/laravel-rust-recaptcha laravel-rust-recaptcha"
+install = "cargo add laravel-rust-recaptcha@0.1"
+
 
 [[feature]]
 title = "Both v2 and v3 in one crate"

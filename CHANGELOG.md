@@ -6,6 +6,13 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
+Requires `laravel-rust` 0.3.
+
 ### Added
 
-- The package scaffold.
+- `laravel-rust-recaptcha-core`: framework-free `SiteKey`, redacted zeroizing `SecretKey`, validated `Origin`, `SiteverifyRequest`, strict fail-closed `SiteverifyResponse::parse` (exact decimal v3 score bounds, duplicate-key rejection, 64 KiB cap), `Transport` trait, shared `SiteverifyClient`, `V2Verifier`, `V3Verifier`, `Messages`, and escaped HTML builders (`html::v2`, `html::v3`) with collision-free submit callbacks and unique v3 field IDs.
+- `laravel-rust-recaptcha`: Laravel for Rust 0.3 adapter with `RecaptchaConfig` (`NOCAPTCHA_*`, `RECAPTCHAV3_*`, and shared `RECAPTCHA_*` settings), isolated `ReqwestTransport` bound to `origin.verify_url()`, shared `RecaptchaClient` (including body-only `verify_request`), `RecaptchaServiceProvider` (with `dont_flash` for `g-recaptcha-response` and production boot guards), implicit `Captcha` and `RecaptchaV3` validation rules, MiniJinja template helpers with automatic CSP nonce inheritance, and `testing::fake()` scoped to `APP_ENV=testing`.
+- PHP parity oracle (`conformance/`) pinning `anhskohbo/no-captcha` 3.8.0 and `josiasmontag/laravel-recaptchav3` 1.0.5 with 105 deterministic fixtures covering all 40 abilities (`nocaptcha.*` and `v3.*`, parity level `full`).
+- Threat model (`design/threat-model.md`), five libFuzzer targets with seed corpora (`fuzz/`), and user documentation (`docs/` and `docs/home.toml`).
