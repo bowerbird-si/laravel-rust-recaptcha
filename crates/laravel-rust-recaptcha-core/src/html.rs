@@ -87,7 +87,7 @@ fn validate_action(action: &str) -> Result<(), Error> {
         || bytes.len() > MAX_IDENTIFIER_BYTES
         || !bytes
             .iter()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(*b, b'_' | b'-' | b'/'))
+            .all(|b| b.is_ascii_alphanumeric() || matches!(*b, b'_' | b'/'))
     {
         return Err(Error::InvalidAction);
     }
@@ -565,7 +565,7 @@ pub mod v2 {
             let generated_fn = if has_custom_callback {
                 None
             } else {
-                let fn_name = format!("onSubmit{}", self.form_id.replace('-', ""));
+                let fn_name = submit_callback_name(&self.form_id);
                 out.push_str(" data-callback=\"");
                 out.push_str(&escape_html(&fn_name));
                 out.push('"');
@@ -600,6 +600,23 @@ pub mod v2 {
         }
     }
 
+    /// Builds an injective, collision-free JavaScript callback identifier for any valid `form_id`
+    /// (`[A-Za-z0-9_-]+`): `_` encodes as `__` and `-` encodes as `_d`, so `sign-up`, `signup`,
+    /// and `sign_up` always produce distinct callback names while alphanumeric IDs stay
+    /// `onSubmit<id>`.
+    fn submit_callback_name(form_id: &str) -> String {
+        let mut out = String::with_capacity("onSubmit".len() + form_id.len());
+        out.push_str("onSubmit");
+        for ch in form_id.chars() {
+            match ch {
+                '_' => out.push_str("__"),
+                '-' => out.push_str("_d"),
+                _ => out.push(ch),
+            }
+        }
+        out
+    }
+
     fn merge_class(extra: &str) -> String {
         let trimmed = extra.trim();
         if trimmed.is_empty() {
@@ -612,7 +629,11 @@ pub mod v2 {
 
 /// reCAPTCHA v3 HTML and script helpers (`josiasmontag/laravel-recaptchav3`).
 pub mod v3 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
     use url::form_urlencoded;
+
+    static NEXT_FIELD_ID: AtomicU64 = AtomicU64::new(1);
 
     use super::{
         escape_html, escape_js_string, validate_action, validate_element_id, validate_field_name,
@@ -696,11 +717,16 @@ pub mod v3 {
     /// Builder for the reCAPTCHA v3 hidden `<input>` and inline token-population `<script>`.
     ///
     /// PHP: `RecaptchaV3::field($action, $name = 'g-recaptcha-response')`.
+    ///
+    /// Each `Field::new` call receives a unique default element ID so multiple v3 forms on one
+    /// page never overwrite each other's hidden input. Call [`id`](Self::id) to supply an explicit
+    /// ID.
     #[derive(Debug, Clone, PartialEq, Eq)]
     pub struct Field {
         site_key: SiteKey,
         action: String,
         name: String,
+        auto_seq: u64,
         id: Option<String>,
         nonce: Option<String>,
     }
@@ -711,7 +737,7 @@ pub mod v3 {
         /// # Errors
         ///
         /// Returns [`Error::InvalidAction`] if `action` is empty, exceeds 128 bytes, or contains
-        /// characters outside `[A-Za-z0-9_/-]`.
+        /// characters outside `[A-Za-z0-9_/]` (matching Google's v3 action specification).
         pub fn new(site_key: &SiteKey, action: impl Into<String>) -> Result<Self, Error> {
             let action = action.into();
             validate_action(&action)?;
@@ -719,6 +745,7 @@ pub mod v3 {
                 site_key: site_key.clone(),
                 action,
                 name: RESPONSE_FIELD.to_owned(),
+                auto_seq: NEXT_FIELD_ID.fetch_add(1, Ordering::Relaxed),
                 id: None,
                 nonce: None,
             })
@@ -759,10 +786,10 @@ pub mod v3 {
         /// escaped JavaScript string literals.
         #[must_use]
         pub fn render(&self) -> String {
-            let field_id = self
-                .id
-                .clone()
-                .unwrap_or_else(|| format!("{}-field", self.name.replace('.', "-")));
+            let field_id = self.id.clone().unwrap_or_else(|| {
+                let prefix = self.name.replace('.', "-");
+                format!("{prefix}-{}", self.auto_seq)
+            });
             let escaped_name = escape_html(&self.name);
             let escaped_id_html = escape_html(&field_id);
             let escaped_sitekey_js = escape_js_string(self.site_key.as_str());
@@ -851,8 +878,17 @@ mod tests {
         assert!(submit.contains("<span>&lt;b&gt;Send &amp; Go&lt;/b&gt;</span>"));
         assert!(submit.contains("nonce=\"csp-1\""));
         assert!(
-            submit.contains("function onSubmitmyformid(){document.getElementById(\"my-form-id\").submit();}")
+            submit.contains(
+                "function onSubmitmy_dform_did(){document.getElementById(\"my-form-id\").submit();}"
+            )
         );
+        // Distinct form IDs with hyphens/underscores never collide on the same global callback.
+        let b_hyphen = v2::SubmitButton::new(&key, "sign-up").unwrap().render();
+        let b_plain = v2::SubmitButton::new(&key, "signup").unwrap().render();
+        let b_under = v2::SubmitButton::new(&key, "sign_up").unwrap().render();
+        assert!(b_hyphen.contains("function onSubmitsign_dup()"));
+        assert!(b_plain.contains("function onSubmitsignup()"));
+        assert!(b_under.contains("function onSubmitsign__up()"));
 
         assert_eq!(
             v2::SubmitButton::new(&key, "f);alert(1);//"),
@@ -868,7 +904,7 @@ mod tests {
         assert!(scripts.contains("nonce=\"n2\""));
         assert!(!scripts.contains("</script>\""));
 
-        let field = v3::Field::new(&key, "auth/register")
+        let field = v3::Field::new(&key, "auth/register_1")
             .unwrap()
             .id("tok-1")
             .unwrap()
@@ -878,9 +914,20 @@ mod tests {
         assert!(field.contains("\\u003c/script\\u003e"));
         assert!(!field.contains("key'\"</script>"));
 
+        // Google's v3 action spec forbids hyphens as well as injection characters.
+        assert_eq!(v3::Field::new(&key, "sign-up"), Err(Error::InvalidAction));
         assert_eq!(
             v3::Field::new(&key, "reg'});alert(1);//"),
             Err(Error::InvalidAction)
         );
+
+        // Two default core v3 fields never collide on the same element ID.
+        let f1 = v3::Field::new(&key, "login").unwrap().render();
+        let f2 = v3::Field::new(&key, "register").unwrap().render();
+        let id1 = f1.split("id=\"").nth(1).unwrap().split('"').next().unwrap();
+        let id2 = f2.split("id=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert_ne!(id1, id2);
+        assert!(f1.contains(&format!("getElementById('{id1}')")));
+        assert!(f2.contains(&format!("getElementById('{id2}')")));
     }
 }

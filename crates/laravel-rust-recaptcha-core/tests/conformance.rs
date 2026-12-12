@@ -261,7 +261,6 @@ fn nocaptcha_display_submit_matches_php_for_safe_inputs() {
 
     for id in [
         "nocaptcha_submit_default",
-        "nocaptcha_submit_hyphenated_form_id",
         "nocaptcha_submit_with_attrs",
         "nocaptcha_submit_custom_callback",
     ] {
@@ -276,6 +275,22 @@ fn nocaptcha_display_submit_matches_php_for_safe_inputs() {
         }
         assert_eq!(submit.render(), c["output"].as_str().unwrap(), "case {id}");
     }
+
+    // Hyphenated form IDs use collision-free encoding (`-` -> `_d`) so `sign-up` and `signup`
+    // cannot overwrite each other's global callback on the same page.
+    let hyph = case_by_id(&cases, "nocaptcha_submit_hyphenated_form_id");
+    let rendered = html::v2::SubmitButton::new(&site_key, hyph["case"]["form_id"].as_str().unwrap())
+        .unwrap()
+        .text(hyph["case"]["text"].as_str().unwrap())
+        .render();
+    assert_eq!(
+        rendered,
+        hyph["output"]
+            .as_str()
+            .unwrap()
+            .replace("onSubmitmyformid", "onSubmitmy_dform_did"),
+        "case nocaptcha_submit_hyphenated_form_id"
+    );
 }
 
 #[test]

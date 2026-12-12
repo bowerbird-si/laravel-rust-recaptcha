@@ -18,10 +18,12 @@ use laravel_rust_recaptcha_core::{
 
 use crate::{ConfigError, RecaptchaConfig};
 
-/// Isolated HTTP transport backed by one `reqwest::Client`.
+/// Isolated HTTP transport backed by one `reqwest::Client`, bound to one validated `siteverify`
+/// endpoint URL derived from its configured [`Origin`].
 #[derive(Clone)]
 pub struct ReqwestTransport {
     client: reqwest::Client,
+    verify_url: String,
     timeout: Duration,
     total_timeout: Duration,
 }
@@ -29,6 +31,7 @@ pub struct ReqwestTransport {
 impl std::fmt::Debug for ReqwestTransport {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ReqwestTransport")
+            .field("verify_url", &self.verify_url)
             .field("timeout", &self.timeout)
             .field("total_timeout", &self.total_timeout)
             .finish_non_exhaustive()
@@ -37,6 +40,9 @@ impl std::fmt::Debug for ReqwestTransport {
 
 impl ReqwestTransport {
     /// Builds an isolated HTTP client from `config` and `origin`.
+    ///
+    /// Outbound requests sent through [`Transport::post_form`] must target `origin.verify_url()`;
+    /// any other destination is refused before any bytes leave the process.
     ///
     /// # Errors
     ///
@@ -55,16 +61,28 @@ impl ReqwestTransport {
         let client = builder.build().map_err(ConfigError::transport)?;
         Ok(Self {
             client,
+            verify_url: origin.verify_url(),
             timeout: *config.timeout,
             total_timeout: *config.total_timeout,
         })
     }
 
+    /// The exact `siteverify` URL this transport is bound to.
+    #[must_use]
+    pub fn verify_url(&self) -> &str {
+        &self.verify_url
+    }
+
     async fn send(&self, request: HttpRequest) -> Result<HttpResponse, TransportError> {
+        let (url, mut body) = request.into_parts();
+        if url != self.verify_url {
+            tracing::warn!("recaptcha: refused siteverify request targeting unexpected endpoint");
+            return Err(TransportError::DisallowedEndpoint);
+        }
+
         let start = Instant::now();
         let budget = self.timeout.min(self.total_timeout);
         let deadline = start.checked_add(budget).unwrap_or(start);
-        let (url, mut body) = request.into_parts();
         let raw_body = std::mem::take(&mut *body);
 
         let send_fut = async {

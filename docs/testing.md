@@ -50,7 +50,9 @@ Each `Application` instance holds its own `RecaptchaClient`, so installing a fak
 - `fake.v2_verified()` returns all v2 tokens sent to the fake in order.
 - `fake.v3_verified()` returns all `(token, expected_action)` pairs sent to the v3 fake in order.
 - `fake.assert_v2_verified_times(n)`, `fake.assert_v3_verified_times(n)`, and `fake.assert_nothing_verified()` assert call counts.
-- `testing::restore().await?` removes the fake so subsequent calls hit the configured HTTP endpoint again.
+- `testing::restore().await?` removes the fake so subsequent calls hit the configured HTTP endpoint again. Mutating a retained `RecaptchaFake` handle after `restore()` is a no-op and never re-enables a cleared fake.
+- Failed `assert_v2_verified_times` and `assert_v3_verified_times` panics report counts only and never print recorded tokens or actions.
+
 
 Token syntax validation runs before consulting the fake: missing, blank, non-string, or >2048-byte tokens fail locally and never increment verification counts.
 

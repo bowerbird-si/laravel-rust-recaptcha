@@ -88,7 +88,10 @@ impl fmt::Debug for ErrorCode {
 
 impl fmt::Display for ErrorCode {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
+        match self {
+            Self::Unknown(_) => f.write_str("unknown"),
+            _ => f.write_str(self.as_str()),
+        }
     }
 }
 
@@ -115,7 +118,7 @@ impl From<String> for ErrorCode {
 /// - `score`, when present, is a finite JSON number in `0.0..=1.0`;
 /// - `action`, `hostname`, `challenge_ts`, and `apk_package_name`, when present, are strings or
 ///   `null`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Clone, PartialEq)]
 #[must_use = "a siteverify response carries the verification verdict: check it"]
 pub struct SiteverifyResponse {
     success: bool,
@@ -127,6 +130,21 @@ pub struct SiteverifyResponse {
     action: Option<String>,
     /// True only for responses built by a test double without claim verification.
     unclaimed: bool,
+}
+
+impl fmt::Debug for SiteverifyResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SiteverifyResponse")
+            .field("success", &self.success)
+            .field("error_codes", &self.error_codes)
+            .field("has_challenge_ts", &self.challenge_ts.is_some())
+            .field("has_hostname", &self.hostname.is_some())
+            .field("has_apk_package_name", &self.apk_package_name.is_some())
+            .field("score", &self.score)
+            .field("has_action", &self.action.is_some())
+            .field("unclaimed", &self.unclaimed)
+            .finish()
+    }
 }
 
 impl SiteverifyResponse {
@@ -391,12 +409,12 @@ impl V2Expectations {
     }
 
     /// Adds an allowed hostname (compared ASCII case-insensitively).
+    ///
+    /// Empty or whitespace-containing entries are retained and never match, so an explicitly
+    /// supplied invalid hostname fails closed instead of leaving the expectation unrestricted.
     #[must_use]
     pub fn hostname(mut self, hostname: impl Into<String>) -> Self {
-        let host = hostname.into();
-        if !host.is_empty() {
-            self.hostnames.push(host);
-        }
+        self.hostnames.push(hostname.into());
         self
     }
 
@@ -407,15 +425,7 @@ impl V2Expectations {
     }
 
     fn matches_hostname(&self, actual: Option<&str>) -> bool {
-        if self.hostnames.is_empty() {
-            return true;
-        }
-        let Some(actual) = actual else {
-            return false;
-        };
-        self.hostnames
-            .iter()
-            .any(|expected| expected.eq_ignore_ascii_case(actual))
+        matches_hostname_allowlist(&self.hostnames, actual)
     }
 }
 
@@ -528,12 +538,12 @@ impl V3Expectations {
     }
 
     /// Adds an allowed hostname (compared ASCII case-insensitively).
+    ///
+    /// Empty or whitespace-containing entries are retained and never match, so an explicitly
+    /// supplied invalid hostname fails closed instead of leaving the expectation unrestricted.
     #[must_use]
     pub fn hostname(mut self, hostname: impl Into<String>) -> Self {
-        let host = hostname.into();
-        if !host.is_empty() {
-            self.hostnames.push(host);
-        }
+        self.hostnames.push(hostname.into());
         self
     }
 
@@ -556,15 +566,7 @@ impl V3Expectations {
     }
 
     fn matches_hostname(&self, actual: Option<&str>) -> bool {
-        if self.hostnames.is_empty() {
-            return true;
-        }
-        let Some(actual) = actual else {
-            return false;
-        };
-        self.hostnames
-            .iter()
-            .any(|expected| expected.eq_ignore_ascii_case(actual))
+        matches_hostname_allowlist(&self.hostnames, actual)
     }
 }
 
@@ -724,10 +726,33 @@ impl fmt::Display for V3Rejection {
 
 impl std::error::Error for V3Rejection {}
 
-/// Whether `score` is finite and within `0.0..=1.0`.
+/// Whether `score` is finite, non-negative (rejecting `-0.0`), and within `0.0..=1.0`.
 #[must_use]
 pub fn is_valid_score(score: f64) -> bool {
-    score.is_finite() && (0.0..=1.0).contains(&score)
+    score.is_finite() && !score.is_sign_negative() && (0.0..=1.0).contains(&score)
+}
+
+fn matches_hostname_allowlist(allowlist: &[String], actual: Option<&str>) -> bool {
+    if allowlist.is_empty() {
+        return true;
+    }
+    let Some(actual) = actual else {
+        return false;
+    };
+    if actual.is_empty()
+        || actual
+            .bytes()
+            .any(|b| b.is_ascii_whitespace() || b.is_ascii_control())
+    {
+        return false;
+    }
+    allowlist.iter().any(|expected| {
+        !expected.is_empty()
+            && !expected
+                .bytes()
+                .any(|b| b.is_ascii_whitespace() || b.is_ascii_control())
+            && expected.eq_ignore_ascii_case(actual)
+    })
 }
 
 // ------------------------------------------------------------------ strict serde visitor
@@ -780,7 +805,7 @@ impl<'de> Visitor<'de> for ResponseVisitor {
                     action = map.next_value::<OptionalString>()?.0;
                 }
                 "score" => {
-                    score = map.next_value::<OptionalScore>()?.0;
+                    score = Some(map.next_value::<StrictScore>()?.0);
                 }
                 _ => {
                     // Validate unknown JSON values still contain no duplicate keys.
@@ -860,51 +885,111 @@ impl<'de> serde::Deserialize<'de> for OptionalString {
     }
 }
 
-struct OptionalScore(Option<f64>);
+struct StrictScore(f64);
 
-impl<'de> serde::Deserialize<'de> for OptionalScore {
+impl<'de> serde::Deserialize<'de> for StrictScore {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        struct V;
-        impl Visitor<'_> for V {
-            type Value = OptionalScore;
+        let raw = Box::<serde_json::value::RawValue>::deserialize(deserializer)?;
+        let score = parse_exact_wire_score(raw.get())
+            .ok_or_else(|| de::Error::custom("score must be a JSON number in [0.0, 1.0]"))?;
+        Ok(StrictScore(score))
+    }
+}
 
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("a finite score number between 0.0 and 1.0, or null")
+/// Validates a raw JSON number token for exact bounds `[0, 1]` before converting to `f64`,
+/// rejecting `null`, strings, negative values (including `-0.0` and `-1e-400`), and values
+/// strictly greater than `1` (including `1.00000000000000000001`).
+fn parse_exact_wire_score(raw: &str) -> Option<f64> {
+    let bytes = raw.as_bytes();
+    if bytes.is_empty() || !bytes[0].is_ascii_digit() {
+        return None;
+    }
+    let (mantissa, exp_part) = match raw.find(['e', 'E']) {
+        Some(idx) => (&raw[..idx], Some(&raw[idx + 1..])),
+        None => (raw, None),
+    };
+    let (int_part, frac_part) = match mantissa.split_once('.') {
+        Some((i, f)) => {
+            if i.is_empty() || f.is_empty() {
+                return None;
             }
+            (i, f)
+        }
+        None => (mantissa, ""),
+    };
+    if !int_part.bytes().all(|b| b.is_ascii_digit()) || !frac_part.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
 
-            fn visit_unit<E>(self) -> Result<Self::Value, E> {
-                Ok(OptionalScore(None))
-            }
-
-            fn visit_i64<E: de::Error>(self, v: i64) -> Result<Self::Value, E> {
-                #[allow(clippy::cast_precision_loss)]
-                let f = v as f64;
-                if !is_valid_score(f) {
-                    return Err(E::custom("score out of range"));
-                }
-                Ok(OptionalScore(Some(f)))
-            }
-
-            fn visit_u64<E: de::Error>(self, v: u64) -> Result<Self::Value, E> {
-                #[allow(clippy::cast_precision_loss)]
-                let f = v as f64;
-                if !is_valid_score(f) {
-                    return Err(E::custom("score out of range"));
-                }
-                Ok(OptionalScore(Some(f)))
-            }
-
-            fn visit_f64<E: de::Error>(self, v: f64) -> Result<Self::Value, E> {
-                if !is_valid_score(v) {
-                    return Err(E::custom("score out of range"));
-                }
-                Ok(OptionalScore(Some(v)))
+    let exp: i128 = if let Some(exp_str) = exp_part {
+        if exp_str.is_empty() {
+            return None;
+        }
+        let (neg, digits) = if let Some(rest) = exp_str.strip_prefix('-') {
+            (true, rest)
+        } else if let Some(rest) = exp_str.strip_prefix('+') {
+            (false, rest)
+        } else {
+            (false, exp_str)
+        };
+        if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        // Saturate absurdly large exponents safely while preserving sign.
+        let mut mag: i128 = 0;
+        for b in digits.bytes() {
+            mag = mag.saturating_mul(10).saturating_add(i128::from(b - b'0'));
+            if mag > 1_000_000 {
+                mag = 1_000_000;
             }
         }
-        deserializer.deserialize_any(V)
+        if neg { -mag } else { mag }
+    } else {
+        0
+    };
+
+    // Locate first non-zero digit across int_part + frac_part and compute its power of 10.
+    let int_len = i128::try_from(int_part.len()).ok()?;
+    let mut first_nz: Option<(usize, u8)> = None;
+    let mut other_nz = false;
+    for (idx, b) in int_part.bytes().chain(frac_part.bytes()).enumerate() {
+        if b != b'0' {
+            if first_nz.is_none() {
+                first_nz = Some((idx, b));
+            } else {
+                other_nz = true;
+            }
+        }
+    }
+
+    let Some((first_idx, first_digit)) = first_nz else {
+        // Exact zero.
+        return Some(0.0);
+    };
+
+    let first_pos = i128::try_from(first_idx).ok()?;
+    // Scientific exponent of the leading non-zero digit: value = d0.(rest) * 10^lead_exp.
+    let lead_exp = (int_len - 1 - first_pos).saturating_add(exp);
+    if lead_exp > 0 {
+        return None;
+    }
+    if lead_exp == 0 {
+        // Exact 1.0 only when leading digit is '1' and all subsequent digits are '0'.
+        if first_digit == b'1' && !other_nz {
+            return Some(1.0);
+        }
+        return None;
+    }
+
+    // Strictly in (0, 1): parse to finite non-negative f64.
+    let parsed = raw.parse::<f64>().ok()?;
+    if is_valid_score(parsed) {
+        Some(parsed)
+    } else {
+        None
     }
 }
 
@@ -1132,9 +1217,99 @@ mod tests {
     }
 
     #[test]
-    fn unknown_error_code_is_redacted_in_debug() {
+    fn unknown_error_code_and_response_wire_strings_are_redacted() {
         let code = ErrorCode::from_code("secret-leak-candidate");
         assert_eq!(format!("{code:?}"), "Unknown(..)");
+        assert_eq!(format!("{code}"), "unknown");
         assert_eq!(code.as_str(), "secret-leak-candidate");
+
+        let resp = SiteverifyResponse::parse(
+            200,
+            br#"{"success":true,"score":0.8,"action":"ACT_MARKER","hostname":"HOST_MARKER","challenge_ts":"TS_MARKER","apk_package_name":"APK_MARKER"}"#,
+        )
+        .unwrap();
+        let dbg = format!("{resp:?}");
+        for marker in ["ACT_MARKER", "HOST_MARKER", "TS_MARKER", "APK_MARKER"] {
+            assert!(!dbg.contains(marker), "wire text leaked in Debug: {dbg}");
+        }
+        assert_eq!(resp.action(), Some("ACT_MARKER"));
+        assert_eq!(resp.hostname(), Some("HOST_MARKER"));
+        assert_eq!(resp.challenge_ts(), Some("TS_MARKER"));
+        assert_eq!(resp.apk_package_name(), Some("APK_MARKER"));
+
+        let verified = resp
+            .check_v3(&V3Expectations::new().action("ACT_MARKER"))
+            .unwrap();
+        let v_dbg = format!("{verified:?}");
+        assert!(!v_dbg.contains("ACT_MARKER"));
+        assert!(!v_dbg.contains("HOST_MARKER"));
+    }
+
+    #[test]
+    fn score_parser_rejects_null_negative_underflow_and_above_one_overflow() {
+        for bad in [
+            br#"{"success":true,"score":null}"#.as_slice(),
+            br#"{"success":true,"score":-0.0}"#,
+            br#"{"success":true,"score":-1e-400}"#,
+            br#"{"success":true,"score":1.00000000000000000001}"#,
+            br#"{"success":true,"score":1e1}"#,
+        ] {
+            assert_eq!(
+                SiteverifyResponse::parse(200, bad),
+                Err(Error::MalformedResponse),
+                "unexpectedly accepted: {}",
+                String::from_utf8_lossy(bad)
+            );
+        }
+        // Genuine exact bounds and tiny positive values still pass.
+        assert_eq!(
+            SiteverifyResponse::parse(200, br#"{"success":true,"score":0}"#)
+                .unwrap()
+                .score(),
+            Some(0.0)
+        );
+        assert_eq!(
+            SiteverifyResponse::parse(200, br#"{"success":true,"score":1.0000}"#)
+                .unwrap()
+                .score(),
+            Some(1.0)
+        );
+        assert_eq!(
+            SiteverifyResponse::parse(200, br#"{"success":true,"score":1e-400}"#)
+                .unwrap()
+                .score(),
+            Some(0.0)
+        );
+    }
+
+    #[test]
+    fn empty_explicit_hostname_expectation_fails_closed() {
+        let resp = SiteverifyResponse::parse(
+            200,
+            br#"{"success":true,"score":0.9,"action":"register","hostname":"example.test"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            resp.clone()
+                .check_v2(&V2Expectations::new().hostname(""))
+                .unwrap_err()
+                .kind(),
+            &V2RejectionKind::HostnameMismatch
+        );
+        assert_eq!(
+            resp.clone()
+                .check_v3(&V3Expectations::new().hostname(""))
+                .unwrap_err()
+                .kind(),
+            &V3RejectionKind::HostnameMismatch
+        );
+        let empty_host_resp = SiteverifyResponse::parse(200, br#"{"success":true,"hostname":""}"#).unwrap();
+        assert_eq!(
+            empty_host_resp
+                .check_v2(&V2Expectations::new().hostname(""))
+                .unwrap_err()
+                .kind(),
+            &V2RejectionKind::HostnameMismatch
+        );
     }
 }

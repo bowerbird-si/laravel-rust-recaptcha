@@ -79,7 +79,7 @@ fn read_v3_secret(env: &Env) -> Option<SecretKeySetting> {
 /// assert!(matches!(config.v3_secret, SecretKeySetting::Missing));
 /// assert_eq!(config.timeout.as_secs(), 30);
 /// ```
-#[derive(Debug, Clone, Section)]
+#[derive(Clone, Section)]
 #[non_exhaustive]
 pub struct RecaptchaConfig {
     /// reCAPTCHA v2 site key (`NOCAPTCHA_SITEKEY`). PHP: `config('captcha.sitekey')`.
@@ -130,6 +130,40 @@ pub struct RecaptchaConfig {
     pub total_timeout: ExactDuration,
     /// Custom validation messages. `None` uses [`Messages::default`].
     pub messages: Option<Messages>,
+}
+
+impl std::fmt::Debug for RecaptchaConfig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        fn redact(site: Option<&SiteKey>, is_secret: impl Fn(&SiteKey) -> bool) -> Option<&str> {
+            let site = site?;
+            if is_secret(site) {
+                Some("<redacted: matches secret>")
+            } else {
+                Some(site.as_str())
+            }
+        }
+        let v2_secret_matches =
+            |site: &SiteKey| self.v2_secret.key().is_some_and(|s| s.matches_site_key(site));
+        let v3_secret_matches =
+            |site: &SiteKey| self.v3_secret.key().is_some_and(|s| s.matches_site_key(site));
+        let any_secret = |site: &SiteKey| v2_secret_matches(site) || v3_secret_matches(site);
+
+        f.debug_struct("RecaptchaConfig")
+            .field("v2_sitekey", &redact(self.v2_sitekey.as_ref(), any_secret))
+            .field("v2_secret", &self.v2_secret)
+            .field("v3_sitekey", &redact(self.v3_sitekey.as_ref(), any_secret))
+            .field("v3_secret", &self.v3_secret)
+            .field("origin", &self.origin)
+            .field("v3_locale", &self.v3_locale)
+            .field("hostnames", &self.hostnames)
+            .field("hostnames_setting", &self.hostnames_setting)
+            .field("send_remote_ip", &self.send_remote_ip)
+            .field("connect_timeout", &self.connect_timeout)
+            .field("timeout", &self.timeout)
+            .field("total_timeout", &self.total_timeout)
+            .field("messages", &self.messages)
+            .finish()
+    }
 }
 
 impl RecaptchaConfig {
@@ -388,13 +422,18 @@ mod tests {
         cfg.v2_secret = SecretKeySetting::Set(SecretKey::new("synthetic-v2-secret").unwrap());
         assert!(cfg.validate(true).is_ok());
 
-        // Secret equal to site key fails even outside production.
+        // Secret equal to site key fails even outside production and stays redacted in Debug.
         let reused = RecaptchaConfig {
             v2_sitekey: Some(SiteKey::new("same-key").unwrap()),
             v2_secret: SecretKeySetting::Set(SecretKey::new("same-key").unwrap()),
             ..RecaptchaConfig::default()
         };
         assert!(reused.validate(false).is_err());
+        let reused_dbg = format!("{reused:?}");
+        assert!(
+            !reused_dbg.contains("same-key"),
+            "misconfigured secret leaked through sitekey Debug: {reused_dbg}"
+        );
 
         // Google's always-pass test key fails in production.
         let test_cfg = RecaptchaConfig {

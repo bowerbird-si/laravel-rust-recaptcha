@@ -21,9 +21,13 @@
 //! # }
 //! ```
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use laravel_rust_recaptcha_core::{Error, ErrorCode, SiteverifyRequest, SiteverifyResponse};
 
 use crate::RecaptchaClient;
+
+static NEXT_FAKE_ID: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Clone, Default, PartialEq)]
 enum V2Mode {
@@ -51,12 +55,35 @@ impl Default for V3Mode {
 }
 
 /// Shared fake state held inside [`RecaptchaClient`].
-#[derive(Debug, Clone, Default)]
+#[derive(Clone)]
 pub(crate) struct FakeState {
+    pub(crate) id: u64,
     v2_mode: V2Mode,
     v3_mode: V3Mode,
     pub(crate) v2_verified: Vec<String>,
     pub(crate) v3_verified: Vec<(String, Option<String>)>,
+}
+
+impl FakeState {
+    pub(crate) fn new(id: u64) -> Self {
+        Self {
+            id,
+            v2_mode: V2Mode::default(),
+            v3_mode: V3Mode::default(),
+            v2_verified: Vec::new(),
+            v3_verified: Vec::new(),
+        }
+    }
+}
+
+impl std::fmt::Debug for FakeState {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FakeState")
+            .field("id", &self.id)
+            .field("v2_verified_count", &self.v2_verified.len())
+            .field("v3_verified_count", &self.v3_verified.len())
+            .finish_non_exhaustive()
+    }
 }
 
 impl FakeState {
@@ -87,15 +114,19 @@ impl FakeState {
 }
 
 /// Handle to the test fake installed on the active application's [`RecaptchaClient`].
+///
+/// Mutating a handle after [`restore`] (or after a newer [`fake`] call replaces it) is a no-op
+/// and never re-enables a cleared fake.
 #[derive(Debug, Clone)]
 pub struct RecaptchaFake {
     client: RecaptchaClient,
+    id: u64,
 }
 
 impl RecaptchaFake {
     /// Configures v2 verification to pass every valid token.
     pub fn pass_v2(&self) -> &Self {
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v2_mode = V2Mode::Pass;
         });
         self
@@ -103,7 +134,7 @@ impl RecaptchaFake {
 
     /// Configures v2 verification to fail with `invalid-input-response`.
     pub fn fail_v2(&self) -> &Self {
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v2_mode = V2Mode::Fail;
         });
         self
@@ -111,7 +142,7 @@ impl RecaptchaFake {
 
     /// Configures v2 verification to fail with `timeout-or-duplicate`.
     pub fn expired_v2(&self) -> &Self {
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v2_mode = V2Mode::Expired;
         });
         self
@@ -124,7 +155,7 @@ impl RecaptchaFake {
         C: Into<ErrorCode>,
     {
         let response = SiteverifyResponse::failure(error_codes);
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v2_mode = V2Mode::Respond(response);
         });
         self
@@ -132,7 +163,7 @@ impl RecaptchaFake {
 
     /// Configures v2 verification to return an exact [`SiteverifyResponse`] (claims are checked).
     pub fn respond_v2(&self, response: SiteverifyResponse) -> &Self {
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v2_mode = V2Mode::Respond(response);
         });
         self
@@ -149,7 +180,7 @@ impl RecaptchaFake {
     pub fn pass_v3(&self, score: f64) -> Result<&Self, Error> {
         // Validate score through the core constructor.
         let _ = SiteverifyResponse::unclaimed_v3_pass(score, None)?;
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v3_mode = V3Mode::Pass { score, action: None };
         });
         Ok(self)
@@ -164,7 +195,7 @@ impl RecaptchaFake {
     pub fn pass_v3_for(&self, action: impl Into<String>, score: f64) -> Result<&Self, Error> {
         let action = action.into();
         let _ = SiteverifyResponse::unclaimed_v3_pass(score, Some(action.clone()))?;
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v3_mode = V3Mode::Pass {
                 score,
                 action: Some(action),
@@ -175,7 +206,7 @@ impl RecaptchaFake {
 
     /// Configures v3 verification to fail with `invalid-input-response`.
     pub fn fail_v3(&self) -> &Self {
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v3_mode = V3Mode::Fail;
         });
         self
@@ -188,7 +219,7 @@ impl RecaptchaFake {
         C: Into<ErrorCode>,
     {
         let response = SiteverifyResponse::failure(error_codes);
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v3_mode = V3Mode::Respond(response);
         });
         self
@@ -196,7 +227,7 @@ impl RecaptchaFake {
 
     /// Configures v3 verification to return an exact [`SiteverifyResponse`] (claims are checked).
     pub fn respond_v3(&self, response: SiteverifyResponse) -> &Self {
-        self.client.retarget_fake(|state| {
+        self.client.retarget_fake(self.id, |state| {
             state.v3_mode = V3Mode::Respond(response);
         });
         self
@@ -222,28 +253,16 @@ impl RecaptchaFake {
     /// Panics unless the fake verified exactly `count` v2 tokens.
     #[track_caller]
     pub fn assert_v2_verified_times(&self, count: usize) -> &Self {
-        let verified = self.v2_verified();
-        assert_eq!(
-            verified.len(),
-            count,
-            "expected {count} v2 verification(s), got {}: {:?}",
-            verified.len(),
-            verified
-        );
+        let actual = self.v2_verified().len();
+        assert_eq!(actual, count, "expected {count} v2 verification(s), got {actual}");
         self
     }
 
     /// Panics unless the fake verified exactly `count` v3 tokens.
     #[track_caller]
     pub fn assert_v3_verified_times(&self, count: usize) -> &Self {
-        let verified = self.v3_verified();
-        assert_eq!(
-            verified.len(),
-            count,
-            "expected {count} v3 verification(s), got {}: {:?}",
-            verified.len(),
-            verified
-        );
+        let actual = self.v3_verified().len();
+        assert_eq!(actual, count, "expected {count} v3 verification(s), got {actual}");
         self
     }
 
@@ -273,8 +292,9 @@ pub async fn fake() -> laravel::Result<RecaptchaFake> {
             "the reCAPTCHA fake can only be installed in the testing environment (APP_ENV=testing)",
         ));
     }
-    client.install_fake(FakeState::default());
-    Ok(RecaptchaFake { client })
+    let id = NEXT_FAKE_ID.fetch_add(1, Ordering::Relaxed);
+    client.install_fake(FakeState::new(id));
+    Ok(RecaptchaFake { client, id })
 }
 
 /// Removes any installed fake so verification requests use the configured HTTP endpoint again.

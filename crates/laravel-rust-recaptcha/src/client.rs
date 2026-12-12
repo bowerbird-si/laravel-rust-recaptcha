@@ -322,14 +322,17 @@ impl RecaptchaClient {
         *guard = None;
     }
 
-    pub(crate) fn retarget_fake(&self, update: impl FnOnce(&mut FakeState)) {
+    pub(crate) fn retarget_fake(&self, id: u64, update: impl FnOnce(&mut FakeState)) {
         let mut guard = self
             .inner
             .fake
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        let state = guard.get_or_insert_with(FakeState::default);
-        update(state);
+        if let Some(state) = guard.as_mut()
+            && state.id == id
+        {
+            update(state);
+        }
     }
 
     pub(crate) fn v2_verified(&self) -> Vec<String> {

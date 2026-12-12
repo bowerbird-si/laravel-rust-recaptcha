@@ -18,7 +18,8 @@ text = "A token passes only on an HTTP 200 JSON object within 64 KiB with no dup
 
 [[feature]]
 title = "Escaped HTML and CSP nonces"
-text = "Every site key, attribute value, URL, button label, and inline script literal is validated or escaped. Script tags inherit the active request's CSP nonce automatically."
+text = "Every site key, attribute value, URL, button label, and inline script literal is validated or escaped. MiniJinja helpers inherit the active request's CSP nonce automatically, and core builders accept `.nonce(...)`."
+
 
 [[feature]]
 title = "Implicit validation rules"

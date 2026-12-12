@@ -28,7 +28,8 @@ Diagnose common startup errors, template rendering errors, unexpected validation
 
 ## Template error: disallowed or invalid attribute or identifier
 
-**Symptom:** Rendering fails with `HTML attribute is not permitted`, `reserved HTML attribute cannot be overridden`, `form identifier must match ^[A-Za-z0-9_-]+$`, or `reCAPTCHA v3 action must match ^[A-Za-z0-9_/-]+$`.
+**Symptom:** Rendering fails with `HTML attribute is not permitted`, `reserved HTML attribute cannot be overridden`, `form identifier must match ^[A-Za-z0-9_-]+$`, or `reCAPTCHA v3 action must match ^[A-Za-z0-9_/]+$`.
+
 
 **Cause:** The HTML builders enforce strict allowlists and block `on*` event handlers, `data-sitekey` overrides, and characters that could break out of HTML or inline JavaScript.
 

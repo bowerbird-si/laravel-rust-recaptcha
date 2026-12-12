@@ -169,8 +169,9 @@ pub enum Error {
     #[error("form identifier must match ^[A-Za-z0-9_-]+$ and be at most 128 bytes")]
     InvalidFormId,
     /// The reCAPTCHA v3 action name is empty, too long, or contains disallowed characters.
-    #[error("reCAPTCHA v3 action must match ^[A-Za-z0-9_/-]+$ and be at most 128 bytes")]
+    #[error("reCAPTCHA v3 action must match ^[A-Za-z0-9_/]+$ and be at most 128 bytes")]
     InvalidAction,
+
     /// The HTML input field name is empty, too long, or contains control characters or whitespace.
     #[error("HTML field name must match ^[A-Za-z0-9_.-]+$ and be at most 128 bytes")]
     InvalidFieldName,

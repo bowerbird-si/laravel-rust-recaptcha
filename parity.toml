@@ -139,11 +139,14 @@ tests = [
 [[ability]]
 id = "nocaptcha.html.display-submit"
 upstream = "NoCaptcha::displaySubmit($formIdentifier, $text = 'submit', $attributes = [])"
-status = "covered"
+status = "diverged"
 core = true
+reason = "PHP strips hyphens with str_replace so distinct form IDs such as `sign-up` and `signup` collide on the same global `onSubmitsignup` callback. The port uses a collision-free encoding (`_` -> `__`, `-` -> `_d`) while keeping alphanumeric IDs identical (`onSubmittest`) and omitting the inline script when a custom data-callback is set."
 tests = [
   "crates/laravel-rust-recaptcha-core/tests/conformance.rs::nocaptcha_display_submit_matches_php_for_safe_inputs",
+  "crates/laravel-rust-recaptcha-core/src/html.rs::v2_widget_and_submit_escape_and_validate",
   "conformance/fixtures/nocaptcha_html.json#nocaptcha_submit_default",
+  "conformance/fixtures/nocaptcha_html.json#nocaptcha_submit_hyphenated_form_id",
   "conformance/fixtures/nocaptcha_html.json#nocaptcha_submit_custom_callback",
 ]
 
@@ -243,8 +246,9 @@ tests = [
 [[ability]]
 id = "nocaptcha.verify.request-helper"
 upstream = "NoCaptcha::verifyRequest(Request $request)"
-status = "covered"
+status = "diverged"
 core = true
+reason = "PHP reads g-recaptcha-response via Request::get(), which accepts URL query parameters as well as request bodies. The port reads tokens strictly from the request body and rejects query-only tokens so tokens are not accepted in URLs, while forwarding request.ip() as remoteip."
 tests = [
   "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::verify_request_extracts_token_and_ip_from_http_request",
   "conformance/fixtures/nocaptcha_verify.json#nocaptcha_verify_request_helper",
@@ -254,8 +258,9 @@ tests = [
 [[ability]]
 id = "nocaptcha.rule.captcha"
 upstream = "Validator::extend('captcha', ...) validation rule pass/fail and message"
-status = "covered"
+status = "diverged"
 core = true
+reason = "PHP falls back to the unlocalized key `validation.captcha` when no custom message is configured. The port supplies descriptive English default messages keyed to the rejection reason while supporting `.message(...)` and `Messages` overrides."
 tests = [
   "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::nocaptcha_rule_pass_fail_and_custom_message_match_php",
   "conformance/fixtures/nocaptcha_laravel.json#nocaptcha_rule_pass",
@@ -314,7 +319,7 @@ id = "v3.config.origin"
 upstream = "config('recaptchav3.origin') / RECAPTCHAV3_ORIGIN"
 status = "diverged"
 core = true
-reason = "PHP accepts any unvalidated origin string. The port defaults to https://www.google.com/recaptcha, supports custom origins such as https://www.recaptcha.net/recaptcha, and requires https or http on a numeric loopback address so secrets are never sent in cleartext."
+reason = "PHP accepts any unvalidated origin string for v3 while v2 hardcodes Google's endpoint. The port defaults to https://www.google.com/recaptcha, shares the configured origin across both v2 and v3, and requires https or http on a numeric loopback address so secrets are never sent in cleartext."
 tests = [
   "crates/laravel-rust-recaptcha/src/config.rs::defaults_match_php_upstreams",
   "crates/laravel-rust-recaptcha/src/config.rs::validates_timeouts_origin_and_hostnames",
@@ -349,8 +354,9 @@ tests = [
 [[ability]]
 id = "v3.config.locale"
 upstream = "config('recaptchav3.locale') / RECAPTCHAV3_LOCALE"
-status = "covered"
+status = "diverged"
 core = false
+reason = "PHP defaults recaptchav3.locale to an empty string and falls back to $app->getLocale() if config sets null. Laravel for Rust 0.3 has no application locale, so the port uses RECAPTCHAV3_LOCALE (default empty) or an explicit `recaptchav3_js(locale=...)` override."
 tests = [
   "crates/laravel-rust-recaptcha/src/config.rs::defaults_match_php_upstreams",
   "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_html_init_js_and_field_match_and_escape",
@@ -396,8 +402,9 @@ tests = [
 [[ability]]
 id = "v3.verify.request"
 upstream = "RecaptchaV3::verify() POST {origin}/api/siteverify form fields"
-status = "covered"
+status = "diverged"
 core = true
+reason = "PHP forwards any string as the v3 response token, including empty, whitespace, control characters, and oversized payloads. The port sends the same secret, response, and remoteip form fields for valid tokens, but rejects empty, blank, non-printable-ASCII, and >2048-byte tokens locally before making an HTTP request."
 tests = [
   "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_verify_matches_php_and_enforces_strict_action_and_score",
   "conformance/fixtures/v3_verify.json#v3_verify_request_default_origin",
@@ -466,8 +473,9 @@ tests = [
 [[ability]]
 id = "v3.rule.recaptchav3"
 upstream = "Validator::extend('recaptchav3', ...) rule (action, default score 0.5) and message"
-status = "covered"
+status = "diverged"
 core = true
+reason = "PHP falls back to the unlocalized key `validation.recaptchav3` when no custom message is configured. The port supplies descriptive English default messages keyed to the rejection reason (such as score too low or action mismatch) while supporting `.message(...)` and `Messages` overrides."
 tests = [
   "crates/laravel-rust-recaptcha/tests/laravel_adapter.rs::v3_rule_score_thresholds_action_and_custom_message",
   "conformance/fixtures/v3_laravel.json#v3_rule_pass_custom_score",

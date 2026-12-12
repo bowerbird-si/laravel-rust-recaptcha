@@ -182,6 +182,12 @@ async fn nocaptcha_rule_pass_fail_and_custom_message_match_php() {
                     err.to_string().contains(&msg),
                     "case {id}: expected custom message `{msg}`, got `{err}`"
                 );
+            } else if !expected_pass {
+                let err = res.unwrap_err();
+                assert!(
+                    err.to_string().contains("The reCAPTCHA token is invalid."),
+                    "case {id}: expected default Rust message, got `{err}`"
+                );
             }
         })
         .await;
@@ -274,6 +280,13 @@ async fn v3_rule_score_thresholds_action_and_custom_message() {
                     err.to_string().contains(&msg),
                     "case {id}: expected custom message `{msg}`, got `{err}`"
                 );
+            } else if !expected_pass {
+                let err = res.unwrap_err();
+                let msg = err.to_string();
+                assert!(
+                    msg.contains("score was too low") || msg.contains("action did not match"),
+                    "case {id}: expected default Rust v3 rejection message, got `{msg}`"
+                );
             }
         })
         .await;
@@ -358,7 +371,36 @@ async fn testing_fake_supports_v2_and_v3_and_refuses_non_testing_env() {
         fake.respond_v2(SiteverifyResponse::failure([ErrorCode::TimeoutOrDuplicate]));
         assert!(v2_rules.validate(&input).await.is_err());
 
+        // Failed fake assertions must report counts only, never submitted tokens or actions.
+        let panic_v2 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            fake.assert_v2_verified_times(0);
+        }))
+        .unwrap_err();
+        let panic_v2_msg = panic_v2
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| panic_v2.downcast_ref::<&str>().copied())
+            .unwrap_or("");
+        assert!(!panic_v2_msg.contains("mock-token"), "{panic_v2_msg}");
+
+        let panic_v3 = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            fake.assert_v3_verified_times(0);
+        }))
+        .unwrap_err();
+        let panic_v3_msg = panic_v3
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .or_else(|| panic_v3.downcast_ref::<&str>().copied())
+            .unwrap_or("");
+        assert!(!panic_v3_msg.contains("mock-token"), "{panic_v3_msg}");
+        assert!(!panic_v3_msg.contains("register"), "{panic_v3_msg}");
+
+        // Restoring clears the fake; mutating a stale handle must NOT re-enable a bypass.
         testing::restore().await.unwrap();
+        fake.fail_v2();
+        // With no secrets configured and no fake installed, both v2 and v3 fail closed locally.
+        assert!(v2_rules.validate(&input).await.is_err());
+        assert!(v3_rules.validate(&input).await.is_err());
     })
     .await;
 
@@ -372,10 +414,117 @@ async fn testing_fake_supports_v2_and_v3_and_refuses_non_testing_env() {
 }
 
 #[tokio::test]
+async fn explicit_empty_rule_hostname_fails_closed() {
+    let origin = spawn_one_shot(
+        200,
+        r#"{"success":true,"score":0.9,"action":"register","hostname":"example.test"}"#.to_owned(),
+    )
+    .await;
+    let origin2 = spawn_one_shot(
+        200,
+        r#"{"success":true,"score":0.9,"action":"register","hostname":"example.test"}"#.to_owned(),
+    )
+    .await;
+
+    let app_v2 = build_app(
+        "testing",
+        &[
+            ("NOCAPTCHA_SECRET", "synthetic-v2-secret"),
+            ("RECAPTCHAV3_ORIGIN", &origin),
+        ],
+        None,
+        None,
+    );
+    app_v2
+        .scope(async || {
+            let rules = Rules::new().field("g-recaptcha-response", [Captcha::new().expect_hostname("")]);
+            let input = serde_json::from_value(serde_json::json!({"g-recaptcha-response": "tok"})).unwrap();
+            assert!(rules.validate(&input).await.is_err());
+        })
+        .await;
+
+    let app_v3 = build_app(
+        "testing",
+        &[
+            ("RECAPTCHAV3_SECRET", "synthetic-v3-secret"),
+            ("RECAPTCHAV3_ORIGIN", &origin2),
+        ],
+        None,
+        None,
+    );
+    app_v3
+        .scope(async || {
+            let rules = Rules::new().field(
+                "g-recaptcha-response",
+                [RecaptchaV3::new("register").expect_hostname(" ")],
+            );
+            let input = serde_json::from_value(serde_json::json!({"g-recaptcha-response": "tok"})).unwrap();
+            assert!(rules.validate(&input).await.is_err());
+        })
+        .await;
+}
+
+#[tokio::test]
 async fn verify_request_extracts_token_and_ip_from_http_request() {
     let cases = fixture_cases("nocaptcha_verify");
     let _ = case_by_id(&cases, "nocaptcha_verify_request_helper");
     let _ = case_by_id(&cases, "nocaptcha_verify_request_helper_missing");
+
+    // Capture the real wire POST body sent to siteverify so we prove both token and remoteip.
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let captured_bodies = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let captured_bg = std::sync::Arc::clone(&captured_bodies);
+    tokio::spawn(async move {
+        while let Ok((mut stream, _)) = listener.accept().await {
+            let captured = std::sync::Arc::clone(&captured_bg);
+            tokio::spawn(async move {
+                let mut buf = Vec::new();
+                let mut tmp = [0u8; 4096];
+                let header_end;
+                loop {
+                    let Ok(n) = stream.read(&mut tmp).await else {
+                        return;
+                    };
+                    if n == 0 {
+                        return;
+                    }
+                    buf.extend_from_slice(&tmp[..n]);
+                    if let Some(pos) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                        header_end = pos + 4;
+                        break;
+                    }
+                }
+                let header_text = String::from_utf8_lossy(&buf[..header_end - 4]);
+                let content_len: usize = header_text
+                    .lines()
+                    .find_map(|l| {
+                        let (k, v) = l.split_once(':')?;
+                        k.eq_ignore_ascii_case("content-length")
+                            .then(|| v.trim().parse().ok())?
+                    })
+                    .unwrap_or(0);
+                while buf.len() - header_end < content_len {
+                    let Ok(n) = stream.read(&mut tmp).await else {
+                        return;
+                    };
+                    if n == 0 {
+                        break;
+                    }
+                    buf.extend_from_slice(&tmp[..n]);
+                }
+                let body = String::from_utf8_lossy(&buf[header_end..header_end + content_len]).into_owned();
+                captured.lock().unwrap().push(body);
+                let reply = r#"{"success":true}"#;
+                let resp = format!(
+                    "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                    reply.len()
+                );
+                let _ = stream.write_all(resp.as_bytes()).await;
+            });
+        }
+    });
+    let origin = format!("http://{addr}/recaptcha");
 
     async fn check(req: Request) -> Response {
         let client = laravel::resolve::<RecaptchaClient>().await.unwrap();
@@ -390,6 +539,7 @@ async fn verify_request_extracts_token_and_ip_from_http_request() {
         &[
             ("NOCAPTCHA_SITEKEY", "synthetic-v2-sitekey"),
             ("NOCAPTCHA_SECRET", "synthetic-v2-secret"),
+            ("RECAPTCHAV3_ORIGIN", &origin),
         ],
         None,
         Some(Box::new(|r| {
@@ -398,21 +548,36 @@ async fn verify_request_extracts_token_and_ip_from_http_request() {
     );
 
     app.scope(async || {
-        let fake = testing::fake().await.unwrap();
-
+        // Body token passes and forwards secret, response, and remoteip.
         let ok_resp = app
             .post("/api/verify-req")
             .json(serde_json::json!({"g-recaptcha-response": "req-helper-token"}))
             .await;
         ok_resp.assert_status(200);
-        assert_eq!(fake.v2_verified(), vec!["req-helper-token"]);
 
+        // Query-only token is rejected (body-only security policy) with zero HTTP calls.
+        let query_only = app
+            .post("/api/verify-req?g-recaptcha-response=query-only-token")
+            .json(serde_json::json!({}))
+            .await;
+        query_only.assert_status(422);
+
+        // Missing token is rejected with zero HTTP calls.
         let missing_resp = app.post("/api/verify-req").json(serde_json::json!({})).await;
         missing_resp.assert_status(422);
-        // Missing token never calls the fake.
-        fake.assert_v2_verified_times(1);
     })
     .await;
+
+    let bodies = captured_bodies.lock().unwrap();
+    assert_eq!(
+        bodies.len(),
+        1,
+        "only body token should reach siteverify: {bodies:?}"
+    );
+    assert_eq!(
+        bodies[0],
+        "secret=synthetic-v2-secret&response=req-helper-token&remoteip=127.0.0.1"
+    );
 }
 
 #[tokio::test]
@@ -445,7 +610,9 @@ async fn views_render_v2_and_v3_helpers_and_require_sitekeys() {
         "<div data-theme=\"dark\" data-sitekey=\"synthetic-v2-sitekey\" class=\"g-recaptcha\"></div>"
     ));
     assert!(
-        html.contains("function onSubmitcontactform(){document.getElementById(\"contact-form\").submit();}")
+        html.contains(
+            "function onSubmitcontact_dform(){document.getElementById(\"contact-form\").submit();}"
+        )
     );
     assert!(html.contains("nonce=\"csp2\""));
     assert!(html.contains("|synthetic-v2-sitekey|"));

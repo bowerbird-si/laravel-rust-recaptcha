@@ -17,19 +17,22 @@ token verification combined with the application's own rate limiting and authori
 
 ### Fail-closed verification
 
-Every one of the following ends verification with `ErrorCode::InternalError` and never passes:
+Every one of the following fails closed and never passes:
 
-- a transport error, TLS failure, connection reset, or timeout;
-- any HTTP status other than `200`, including `3xx` redirects (redirects are disabled);
-- a response body exceeding 64 KiB (`MAX_RESPONSE_BYTES`), stopped while streaming;
+- a transport error, disallowed endpoint, TLS failure, connection reset, or timeout (`ErrorCode::InternalError`);
+- any HTTP status other than `200`, including `3xx` redirects (redirects are disabled; `ErrorCode::InternalError`);
+- a response body exceeding 64 KiB (`MAX_RESPONSE_BYTES`), stopped while streaming (`ErrorCode::InternalError`);
 - a response body that is not UTF-8, not a single JSON object with no trailing data, or contains
-  duplicate keys at any nesting depth (including unicode-escaped duplicates);
-- deeply nested JSON exceeding `serde_json`'s recursion depth limit (128);
+  duplicate keys at any nesting depth (including unicode-escaped duplicates; `ErrorCode::InternalError`);
+- deeply nested JSON exceeding `serde_json`'s recursion depth limit (128; `ErrorCode::InternalError`);
 - `success` missing or not a JSON boolean (`"true"`, `1`, `null` are rejected), or `success: true`
-  paired with non-empty `error-codes`;
-- `error-codes` that is not an array of strings, or a known optional field of the wrong type;
-- for v3, a missing `score`, non-numeric `score`, non-finite `score`, or a `score` outside
-  `0.0..=1.0`, or a rule threshold outside `0.0..=1.0` or `NaN`.
+  paired with non-empty `error-codes` (`ErrorCode::InternalError`);
+- `error-codes` that is not an array of strings, a present `score: null` or non-numeric/out-of-range
+  wire `score` (validated in exact decimal before `f64` conversion so `-1e-400` and
+  `1.00000000000000000001` are rejected), or any known optional field of the wrong type
+  (`ErrorCode::InternalError`);
+- for v3, an absent `score` (`V3RejectionKind::MissingScore`) or a rule threshold outside `0.0..=1.0`,
+  `-0.0`, or `NaN` (`V3RejectionKind::InvalidThreshold`).
 
 Unknown JSON fields are skipped safely (while still rejecting duplicate keys inside nested objects)
 so future fields added by Google do not break verification.
@@ -47,18 +50,23 @@ so future fields added by Google do not break verification.
   (`127.0.0.0/8` or `[::1]`) for local mock servers. DNS names such as `http://localhost` are
   refused so a host resolution mistake cannot transmit secrets in cleartext. Credentials, query
   strings, and fragments are rejected. Numeric loopback endpoints disable environment proxies
-  (`no_proxy()`).
+  (`no_proxy()`). `ReqwestTransport` binds itself to `origin.verify_url()` and refuses any
+  `HttpRequest` targeting a different destination with `TransportError::DisallowedEndpoint`.
 
 ### Secret and token hygiene
 
 - `SecretKey` renders as `SecretKey(<redacted>)` in `Debug`, implements neither `Display` nor
   `Serialize`, and wraps its buffer in `Zeroizing<String>`. Rejected candidate keys are zeroed
   before returning an error.
-- Encoded `application/x-www-form-urlencoded` request bodies are held in `Zeroizing<Vec<u8>>`,
-  and `HttpRequest::Debug` and `SiteverifyRequest::Debug` redact the secret and token.
+- Encoded `application/x-www-form-urlencoded` request bodies are held in `Zeroizing<Vec<u8>>` inside
+  `HttpRequest` until handed to `reqwest` (whose internal request buffer has its own lifetime), and
+  `HttpRequest::Debug`, `SiteverifyRequest::Debug`, `SiteverifyResponse::Debug`, and
+  `RecaptchaConfig::Debug` redact secrets, tokens, untrusted wire strings, and any site key that
+  matches a configured secret.
 - Environment secret keys are read as plain text before validation so framework config-parse errors
   never print a mistyped secret value.
-- `ErrorCode::Unknown` redacts untrusted code strings in `Debug` (`Unknown(..)`).
+- `ErrorCode::Unknown` redacts untrusted code strings in both `Debug` (`Unknown(..)`) and `Display`
+  (`unknown`); raw wire values remain accessible only via explicit accessors.
 - `RecaptchaServiceProvider` registers `g-recaptcha-response` with `dont_flash` so failed form
   submissions do not echo tokens back into session flash data.
 - In `APP_ENV=production`, startup validation refuses missing secrets, Google's publicly documented
@@ -96,9 +104,13 @@ verified tokens on the verifier or client.
 - Attribute names are validated against strict per-element allowlists; `on*` event attributes and
   reserved attributes (`data-sitekey`, `src`, `async`, `defer`, `nonce`) are rejected.
 - Callback names (`^[A-Za-z_][A-Za-z0-9_]*$`), form IDs (`^[A-Za-z0-9_-]+$`), v3 actions
-  (`^[A-Za-z0-9_/-]+$`), field names (`^[A-Za-z0-9_.-]+$`), and element IDs (`^[A-Za-z0-9_-]+$`)
-  are validated before rendering, and inline JavaScript string literals are escaped with
-  `escape_js_string` (including `\u003c` / `\u003e` to prevent `</script>` breakout).
+  (`^[A-Za-z0-9_/]+$`, matching Google's v3 action specification), field names (`^[A-Za-z0-9_.-]+$`),
+  and element IDs (`^[A-Za-z0-9_-]+$`) are validated before rendering, and inline JavaScript string
+  literals are escaped with `escape_js_string` (including `\u003c` / `\u003e` to prevent `</script>`
+  breakout).
+- Auto-generated v2 submit callback names use an injective encoding (`_` -> `__`, `-` -> `_d`) so
+  distinct form IDs cannot collide on the same global handler; core v3 fields receive monotonic
+  unique IDs on construction so multiple fields on one page never target the same element.
 - Optional CSP `nonce` attributes are supported on every rendered `<script>` tag and automatically
   inherited from the request's CSP nonce in MiniJinja template helpers when not overridden.
 
@@ -106,6 +118,10 @@ verified tokens on the verifier or client.
 
 - `testing::fake()` installs a fake only when `APP_ENV=testing`. Outside `testing`, calling it
   returns an error so an accidental call cannot bypass verification in production or staging.
+- Fake handles are tied to the fake's installation ID, so mutating a retained handle after
+  `testing::restore()` is a no-op and never re-enables verification bypass. Failed fake count
+  assertions report only counts, never recorded tokens or actions.
+
 
 ### Fuzzing
 

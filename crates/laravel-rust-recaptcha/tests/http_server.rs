@@ -14,8 +14,9 @@ use std::sync::{
 use std::time::Duration;
 
 use laravel_rust_recaptcha::{
-    ErrorCode, MAX_RESPONSE_BYTES, RecaptchaClient, RecaptchaConfig, SecretKey, SecretKeySetting, SiteKey,
-    V2RejectionKind, V3RejectionKind,
+    ErrorCode, HttpRequest, MAX_RESPONSE_BYTES, Origin, RecaptchaClient, RecaptchaConfig, ReqwestTransport,
+    SecretKey, SecretKeySetting, SiteKey, SiteverifyRequest, Transport, TransportError, V2RejectionKind,
+    V3RejectionKind,
 };
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
@@ -237,8 +238,12 @@ async fn shared_client_verifies_v2_and_v3_over_loopback_mock_server() {
 
 #[tokio::test]
 async fn redirect_is_not_followed_and_fails_closed() {
+    let (dest_origin, _dest_captured, dest_hits) =
+        spawn_mock_server(vec![MockReply::Json(200, r#"{"success":true}"#.to_owned())]).await;
+    let dest_url = format!("{dest_origin}/api/siteverify");
+
     let (origin, _captured, hits) = spawn_mock_server(vec![
-        MockReply::Redirect("http://127.0.0.1:9/evil".to_owned()),
+        MockReply::Redirect(dest_url),
         MockReply::Json(200, r#"{"success":true}"#.to_owned()),
     ])
     .await;
@@ -248,6 +253,31 @@ async fn redirect_is_not_followed_and_fails_closed() {
     assert_eq!(err.kind(), &V2RejectionKind::InternalError);
     assert_eq!(err.error_code(), Some(&ErrorCode::InternalError));
     assert_eq!(hits.load(Ordering::SeqCst), 1);
+    assert_eq!(
+        dest_hits.load(Ordering::SeqCst),
+        0,
+        "redirect target must never receive the secret-bearing request"
+    );
+}
+
+#[tokio::test]
+async fn transport_refuses_requests_outside_its_configured_origin() {
+    let (other_origin, _other_captured, other_hits) =
+        spawn_mock_server(vec![MockReply::Json(200, r#"{"success":true}"#.to_owned())]).await;
+    let cfg = RecaptchaConfig::default();
+    let google = Origin::default();
+    let transport = ReqwestTransport::from_config(&cfg, &google).unwrap();
+
+    let secret = SecretKey::new("synthetic-v2-secret").unwrap();
+    let body = SiteverifyRequest::new("tok-other").unwrap().encode_form(&secret);
+    let evil_req = HttpRequest::post_form(format!("{other_origin}/api/siteverify"), body);
+    let err = transport.post_form(evil_req).await.unwrap_err();
+    assert_eq!(err, TransportError::DisallowedEndpoint);
+    assert_eq!(
+        other_hits.load(Ordering::SeqCst),
+        0,
+        "unexpected endpoint must never receive any bytes"
+    );
 }
 
 #[tokio::test]

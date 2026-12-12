@@ -87,6 +87,9 @@ pub enum TransportError {
     /// An HTTP redirect was encountered and refused.
     #[error("siteverify redirect refused")]
     Redirect,
+    /// The request targeted a URL outside the transport's validated destination.
+    #[error("siteverify endpoint refused")]
+    DisallowedEndpoint,
     /// Another transport-level failure occurred.
     #[error("siteverify transport failed")]
     Other,

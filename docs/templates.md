@@ -80,7 +80,10 @@ Unlike PHP, which concatenates attributes, site keys, form IDs, button text, and
 - All attribute values, URLs (`&amp;`), site keys, and button text are HTML-escaped.
 - Inline JavaScript string literals in `recaptcha_submit` and `recaptchav3_field` are escaped (including `\u003c` and `\u003e` to prevent `</script>` breakout).
 - Event handler attributes (`on*`) and reserved attributes (`data-sitekey`, `src`, `async`, `defer`, `nonce` via generic `attrs`) return a template error.
-- Callback names must match `^[A-Za-z_][A-Za-z0-9_]*$`, form IDs and element IDs must match `^[A-Za-z0-9_-]+$`, and v3 actions must match `^[A-Za-z0-9_/-]+$`.
+- Callback names must match `^[A-Za-z_][A-Za-z0-9_]*$`, form IDs and element IDs must match `^[A-Za-z0-9_-]+$`, and v3 actions must match `^[A-Za-z0-9_/]+$` (matching Google's v3 action specification).
+- Auto-generated v2 submit callbacks encode `_` as `__` and `-` as `_d` so distinct form IDs (`sign-up` vs `signup`) never collide on one page. Core `html::v3::Field::new` assigns a unique monotonic element ID automatically, and `recaptchav3_field` generates a random hex suffix via `getrandom`.
+- Note on v3 token lifetime: matching PHP's `RecaptchaV3::field()`, `recaptchav3_field()` calls `grecaptcha.execute()` on page load. Google expires v3 tokens after two minutes, so long-lived forms should execute `grecaptcha.execute()` on submit if users spend more than two minutes filling them out.
+
 - Calling `recaptcha_widget`, `recaptcha_submit`, `recaptchav3_js`, or `recaptchav3_field` without the matching site key configured returns a template error naming `NOCAPTCHA_SITEKEY` or `RECAPTCHAV3_SITEKEY`.
 
 ## Using HTML builders without MiniJinja

@@ -30,6 +30,10 @@
       "summary": "Script src attributes are HTML-escaped (&amp;), callback names are validated as JS identifiers, and an optional CSP nonce is supported."
     },
     {
+      "ability": "nocaptcha.html.display-submit",
+      "summary": "Auto-generated submit callbacks use collision-free encoding (`_` -> `__`, `-` -> `_d`) so distinct form IDs (`sign-up` vs `signup`) never collide on one page."
+    },
+    {
       "ability": "nocaptcha.html.escaping",
       "summary": "All HTML attributes, site keys, and submit button text are HTML-escaped; on* event attributes are rejected and form IDs are validated."
     },
@@ -46,6 +50,14 @@
       "summary": "Transport errors, non-200 replies, redirects (never followed), oversized bodies (>64 KiB), duplicate JSON keys, and malformed JSON fail closed with internal-error."
     },
     {
+      "ability": "nocaptcha.verify.request-helper",
+      "summary": "verify_request reads g-recaptcha-response strictly from the request body and rejects query-only tokens while forwarding request.ip()."
+    },
+    {
+      "ability": "nocaptcha.rule.captcha",
+      "summary": "Returns descriptive English default messages keyed to the rejection reason instead of PHP's unlocalized validation.captcha key, with .message() override."
+    },
+    {
       "ability": "nocaptcha.rule.captcha.implicit",
       "summary": "The captcha validation rule is implicit, failing closed on missing, blank, or non-string input even when required is omitted."
     },
@@ -55,7 +67,7 @@
     },
     {
       "ability": "v3.config.origin",
-      "summary": "Configured origin must be https:// or http:// on a numeric loopback address so secrets are never sent in cleartext."
+      "summary": "Configured origin applies to both v2 and v3 and must be https:// or http:// on a numeric loopback address so secrets are never sent in cleartext."
     },
     {
       "ability": "v3.config.sitekey",
@@ -66,12 +78,20 @@
       "summary": "Missing or invalid v3 secret fails closed locally without a network request and refuses production boot."
     },
     {
+      "ability": "v3.config.locale",
+      "summary": "RECAPTCHAV3_LOCALE defaults to empty without falling back to an application locale (Laravel for Rust 0.3 has none)."
+    },
+    {
       "ability": "v3.html.init-js",
       "summary": "Query parameters are URL-encoded, src is HTML-escaped (&amp;), and an optional CSP nonce is supported."
     },
     {
       "ability": "v3.html.field",
-      "summary": "Action, field name, and element ID are validated and escaped for both HTML and JS, IDs use explicit values or random hex instead of uniqid(), and an optional CSP nonce is supported."
+      "summary": "Action (^[A-Za-z0-9_/]+$), field name, and element ID are validated and escaped for HTML and JS, IDs are unique per field (monotonic in core, random hex in MiniJinja), and CSP nonce is supported."
+    },
+    {
+      "ability": "v3.verify.request",
+      "summary": "Empty, whitespace-only, non-printable-ASCII, and >2048-byte v3 tokens fail locally before making an HTTP request."
     },
     {
       "ability": "v3.verify.action",
@@ -79,15 +99,19 @@
     },
     {
       "ability": "v3.verify.score",
-      "summary": "Scores must be finite JSON numbers in 0.0..=1.0; out-of-range or non-numeric scores fail closed, and score 0.0 satisfies a 0.0 threshold."
+      "summary": "Wire scores must be exact JSON numbers in [0, 1] (rejecting null, -0.0, -1e-400, and values > 1); score 0.0 satisfies a 0.0 threshold."
     },
     {
       "ability": "v3.verify.fail-closed",
       "summary": "Transport errors, non-200 replies, redirects (never followed), oversized bodies (>64 KiB), duplicate JSON keys, and malformed JSON fail closed with internal-error."
     },
     {
+      "ability": "v3.rule.recaptchav3",
+      "summary": "Returns descriptive English default messages keyed to the rejection reason instead of PHP's unlocalized validation.recaptchav3 key, with .message() override."
+    },
+    {
       "ability": "v3.rule.recaptchav3.implicit",
-      "summary": "The recaptchav3 validation rule is implicit and fails closed if min_score is non-finite or outside 0.0..=1.0."
+      "summary": "The recaptchav3 validation rule is implicit and fails closed if min_score is non-finite, -0.0, or outside 0.0..=1.0."
     }
   ]
 }

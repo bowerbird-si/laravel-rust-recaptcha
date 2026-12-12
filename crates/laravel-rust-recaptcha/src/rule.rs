@@ -43,13 +43,10 @@ impl Captcha {
     /// Requires the verified response's `hostname` to match `hostname` (ASCII case-insensitive).
     ///
     /// Replaces `RECAPTCHA_HOSTNAMES` for this rule; call multiple times to allow several
-    /// hostnames.
+    /// hostnames. Empty or whitespace-containing values are retained and fail closed.
     #[must_use]
     pub fn expect_hostname(mut self, hostname: impl Into<String>) -> Self {
-        let host = hostname.into();
-        if !host.is_empty() {
-            self.hostnames.push(host);
-        }
+        self.hostnames.push(hostname.into());
         self
     }
 
@@ -192,13 +189,10 @@ impl RecaptchaV3 {
     /// Requires the verified response's `hostname` to match `hostname` (ASCII case-insensitive).
     ///
     /// Replaces `RECAPTCHA_HOSTNAMES` for this rule; call multiple times to allow several
-    /// hostnames.
+    /// hostnames. Empty or whitespace-containing values are retained and fail closed.
     #[must_use]
     pub fn expect_hostname(mut self, hostname: impl Into<String>) -> Self {
-        let host = hostname.into();
-        if !host.is_empty() {
-            self.hostnames.push(host);
-        }
+        self.hostnames.push(hostname.into());
         self
     }
 
