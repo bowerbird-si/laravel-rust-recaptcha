@@ -264,12 +264,13 @@ impl RecaptchaConfig {
         }
 
         for hostname in &self.hostnames {
-            if hostname.trim() != hostname || hostname.is_empty() || hostname.contains(' ') {
+            if hostname.is_empty() || hostname.chars().any(|c| c.is_whitespace() || c.is_control()) {
                 return Err(ConfigError::new(
-                    "`recaptcha.hostnames` entries must be non-empty hostnames without spaces",
+                    "`recaptcha.hostnames` entries must be non-empty hostnames without whitespace",
                 ));
             }
         }
+
         if self.hostnames.is_empty()
             && self
                 .hostnames_setting

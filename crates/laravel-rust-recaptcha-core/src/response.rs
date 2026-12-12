@@ -739,18 +739,12 @@ fn matches_hostname_allowlist(allowlist: &[String], actual: Option<&str>) -> boo
     let Some(actual) = actual else {
         return false;
     };
-    if actual.is_empty()
-        || actual
-            .bytes()
-            .any(|b| b.is_ascii_whitespace() || b.is_ascii_control())
-    {
+    if actual.is_empty() || actual.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return false;
     }
     allowlist.iter().any(|expected| {
         !expected.is_empty()
-            && !expected
-                .bytes()
-                .any(|b| b.is_ascii_whitespace() || b.is_ascii_control())
+            && !expected.chars().any(|c| c.is_whitespace() || c.is_control())
             && expected.eq_ignore_ascii_case(actual)
     })
 }
@@ -1310,6 +1304,28 @@ mod tests {
                 .unwrap_err()
                 .kind(),
             &V2RejectionKind::HostnameMismatch
+        );
+        // Unicode whitespace (such as NBSP) must also fail closed on both v2 and v3.
+        let nbsp_resp = SiteverifyResponse::parse(
+            200,
+            "{\"success\":true,\"score\":0.9,\"action\":\"register\",\"hostname\":\"example\u{00a0}.test\"}"
+                .as_bytes(),
+        )
+        .unwrap();
+        assert_eq!(
+            nbsp_resp
+                .clone()
+                .check_v2(&V2Expectations::new().hostname("example\u{00a0}.test"))
+                .unwrap_err()
+                .kind(),
+            &V2RejectionKind::HostnameMismatch
+        );
+        assert_eq!(
+            nbsp_resp
+                .check_v3(&V3Expectations::new().hostname("example\u{00a0}.test"))
+                .unwrap_err()
+                .kind(),
+            &V3RejectionKind::HostnameMismatch
         );
     }
 }

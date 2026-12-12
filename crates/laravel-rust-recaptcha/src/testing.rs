@@ -238,16 +238,18 @@ impl RecaptchaFake {
         self.fail_v2().fail_v3()
     }
 
-    /// Returns all v2 tokens passed to the fake, in order.
+    /// Returns all v2 tokens passed to this fake installation, in order (empty once restored or
+    /// replaced by a newer fake).
     #[must_use]
     pub fn v2_verified(&self) -> Vec<String> {
-        self.client.v2_verified()
+        self.client.v2_verified(self.id)
     }
 
-    /// Returns all `(token, expected_action)` pairs passed to the v3 fake, in order.
+    /// Returns all `(token, expected_action)` pairs passed to this fake installation, in order
+    /// (empty once restored or replaced by a newer fake).
     #[must_use]
     pub fn v3_verified(&self) -> Vec<(String, Option<String>)> {
-        self.client.v3_verified()
+        self.client.v3_verified(self.id)
     }
 
     /// Panics unless the fake verified exactly `count` v2 tokens.

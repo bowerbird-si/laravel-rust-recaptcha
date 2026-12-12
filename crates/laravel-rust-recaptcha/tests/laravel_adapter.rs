@@ -395,9 +395,20 @@ async fn testing_fake_supports_v2_and_v3_and_refuses_non_testing_env() {
         assert!(!panic_v3_msg.contains("mock-token"), "{panic_v3_msg}");
         assert!(!panic_v3_msg.contains("register"), "{panic_v3_msg}");
 
+        // Replacing a fake isolates history: the old handle must NOT read the replacement's calls.
+        let replacement = testing::fake().await.unwrap();
+        assert!(v2_rules.validate(&input).await.is_ok());
+        assert!(v3_rules.validate(&input).await.is_ok());
+        replacement
+            .assert_v2_verified_times(1)
+            .assert_v3_verified_times(1);
+        assert!(fake.v2_verified().is_empty());
+        assert!(fake.v3_verified().is_empty());
+        fake.assert_nothing_verified();
+
         // Restoring clears the fake; mutating a stale handle must NOT re-enable a bypass.
         testing::restore().await.unwrap();
-        fake.fail_v2();
+        replacement.fail_v2();
         // With no secrets configured and no fake installed, both v2 and v3 fail closed locally.
         assert!(v2_rules.validate(&input).await.is_err());
         assert!(v3_rules.validate(&input).await.is_err());

@@ -335,22 +335,30 @@ impl RecaptchaClient {
         }
     }
 
-    pub(crate) fn v2_verified(&self) -> Vec<String> {
+    pub(crate) fn v2_verified(&self, id: u64) -> Vec<String> {
         let guard = self
             .inner
             .fake
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        guard.as_ref().map(|s| s.v2_verified.clone()).unwrap_or_default()
+        guard
+            .as_ref()
+            .filter(|s| s.id == id)
+            .map(|s| s.v2_verified.clone())
+            .unwrap_or_default()
     }
 
-    pub(crate) fn v3_verified(&self) -> Vec<(String, Option<String>)> {
+    pub(crate) fn v3_verified(&self, id: u64) -> Vec<(String, Option<String>)> {
         let guard = self
             .inner
             .fake
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        guard.as_ref().map(|s| s.v3_verified.clone()).unwrap_or_default()
+        guard
+            .as_ref()
+            .filter(|s| s.id == id)
+            .map(|s| s.v3_verified.clone())
+            .unwrap_or_default()
     }
 
     fn answer_fake_v2(&self, request: &SiteverifyRequest) -> Option<SiteverifyResponse> {
