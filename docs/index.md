@@ -2,7 +2,7 @@
 
 Rust port of [`anhskohbo/no-captcha`](https://github.com/anhskohbo/no-captcha) (v2) and [`josiasmontag/laravel-recaptchav3`](https://github.com/josiasmontag/laravel-recaptchav3) (v3) for Laravel for Rust.
 
-This package renders Google reCAPTCHA v2 checkbox widgets, v2 invisible submit buttons, and v3 hidden token fields in MiniJinja templates, verifies submitted tokens through one shared `siteverify` HTTP client, and validates forms with implicit `Captcha` and `RecaptchaV3` rules. A framework-free core crate (`laravel-rust-recaptcha-core`) holds the verifiers, strict response parser, transport trait, and HTML builders; `laravel-rust-recaptcha` adds the Laravel for Rust 0.3 adapter and re-exports the core.
+This package renders Google reCAPTCHA v2 checkbox widgets, v2 invisible submit buttons, and v3 hidden token fields in MiniJinja templates, verifies submitted tokens through one shared `siteverify` HTTP client, and validates forms with implicit `Captcha` and `RecaptchaV3` rules. A framework-free core crate (`laravel-rust-recaptcha-core`) holds the verifiers, strict response parser, transport trait, and HTML builders; `laravel-rust-recaptcha` adds the Laravel for Rust 0.4 adapter and re-exports the core.
 
 | If you want to... | Read |
 | --- | --- |
