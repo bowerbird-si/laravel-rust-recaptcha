@@ -14,8 +14,8 @@ Add the crate next to `laravel-rust`:
 
 ```toml
 [dependencies]
-laravel-rust = "0.4"
-laravel-rust-recaptcha = "0.2"
+laravel-rust = "0.5"
+laravel-rust-recaptcha = "0.3"
 ```
 
 `laravel-rust-recaptcha` re-exports every public type from `laravel-rust-recaptcha-core`, so applications depend on one crate.
