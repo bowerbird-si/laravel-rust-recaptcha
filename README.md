@@ -11,7 +11,7 @@ testing fake for [Laravel for Rust](https://github.com/laravel/rust-framework).
 
 `laravel-rust-recaptcha-core` holds the framework-free pieces (key and origin validation, strict
 `siteverify` parsing, shared transport client, v2 and v3 verifiers, messages, and HTML builders).
-`laravel-rust-recaptcha` adds the Laravel for Rust 0.5 configuration section, isolated `reqwest`
+`laravel-rust-recaptcha` adds the Laravel for Rust 0.7 configuration section, isolated `reqwest`
 transport shared across v2 and v3, service provider, `Captcha` and `RecaptchaV3` validation rules,
 MiniJinja template helpers, and `testing::fake()`, and re-exports the core crate.
 
@@ -25,7 +25,7 @@ themselves.
 
 ```toml
 [dependencies]
-laravel-rust-recaptcha = "0.3"
+laravel-rust-recaptcha = "0.4"
 ```
 
 ```rust
@@ -138,7 +138,7 @@ See [Getting started](docs/getting-started.md) and [Configuration](docs/configur
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-recaptcha` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
+| `laravel-rust-recaptcha` | `laravel-rust` 0.7 | 0.7.0 | 0.7.0 | 1.99 |
 | `laravel-rust-recaptcha-core` | none | — | — | 1.99 |
 <!-- /kit:compatibility -->
 
