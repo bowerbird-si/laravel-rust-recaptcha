@@ -170,7 +170,26 @@ impl RecaptchaConfig {
     /// Returns the effective validation messages (configured override or defaults).
     #[must_use]
     pub fn effective_messages(&self) -> Messages {
-        self.messages.clone().unwrap_or_default()
+        if let Some(custom) = &self.messages {
+            return custom.clone();
+        }
+        let mut messages = Messages::default();
+        if laravel::context::Context::current().is_some() {
+            for text in [
+                &mut messages.captcha,
+                &mut messages.recaptchav3,
+                &mut messages.missing_response,
+                &mut messages.invalid_response,
+                &mut messages.timeout_or_duplicate,
+                &mut messages.internal_error,
+                &mut messages.score_too_low,
+                &mut messages.action_mismatch,
+                &mut messages.hostname_mismatch,
+            ] {
+                *text = laravel::lang::get!(text.as_ref()).into();
+            }
+        }
+        messages
     }
 
     /// Parses and returns the validated [`Origin`].

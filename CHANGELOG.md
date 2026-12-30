@@ -6,6 +6,21 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** Laravel scripts and validation errors follow the request language by default.
+
+### Migration from 0.4
+
+Before, scripts omitted `hl` by default. After upgrading, pass an empty `lang` (v2) or
+`locale` (v3) to keep browser selection. Custom messages still take priority.
+
+The v2 and v3 scripts use Laravel’s current language when [Google supports it](https://developers.google.com/recaptcha/docs/language).
+For example, `fr_CA` becomes `fr-CA`. A regional tag can also use its supported base language.
+An unsupported language leaves the choice to Google. A template argument takes priority,
+followed by `RECAPTCHAV3_LOCALE` for v3. To translate a validation error, use the English
+message as the key in Laravel’s language JSON file. Custom messages still win.
+
 ## [0.4.0] - 2026-12-27
 
 Requires `laravel-rust` 0.7 (was 0.5).

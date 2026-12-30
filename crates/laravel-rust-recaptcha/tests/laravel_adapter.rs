@@ -789,3 +789,52 @@ async fn token_is_not_flashed_into_old_input_on_validation_failure() {
     })
     .await;
 }
+
+#[tokio::test]
+async fn scripts_follow_supported_request_languages() {
+    let app = build_app(
+        "testing",
+        &[
+            ("RECAPTCHAV3_SITEKEY", "synthetic-v3-sitekey"),
+            ("NOCAPTCHA_SITEKEY", "synthetic-v2-sitekey"),
+        ],
+        Some("{{ recaptcha_js() }}|{{ recaptchav3_js() }}"),
+        None,
+    );
+    for (tag, expected) in [("fr_CA", Some("fr-CA")), ("de-DE", Some("de")), ("zz", None)] {
+        app.scope(async || {
+            laravel::lang::set_locale(tag);
+            let html = laravel::view::view("probe", ()).render().unwrap().into_string();
+            if let Some(code) = expected {
+                assert_eq!(html.matches(&format!("hl={code}")).count(), 2);
+            } else {
+                assert!(!html.contains("hl="));
+            }
+        })
+        .await;
+    }
+}
+
+#[tokio::test]
+async fn validation_translates_only_default_messages() {
+    let app = Application::configure()
+        .with_env("APP_ENV", "testing")
+        .with_services(|services| {
+            services.translations(laravel::embed!("tests/lang"));
+        })
+        .create();
+    app.scope(async || {
+        laravel::lang::set_locale("fr");
+        let mut cfg = laravel_rust_recaptcha::RecaptchaConfig::default();
+        assert_eq!(
+            cfg.effective_messages().missing_response,
+            "Vérifiez le formulaire."
+        );
+        cfg.messages = Some(Default::default());
+        assert_eq!(
+            cfg.effective_messages().missing_response,
+            "Please complete the reCAPTCHA verification."
+        );
+    })
+    .await;
+}

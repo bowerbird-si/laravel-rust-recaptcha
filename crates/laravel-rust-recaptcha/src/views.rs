@@ -31,6 +31,9 @@ pub(crate) fn register(env: &mut Environment<'static>, config: &ViewConfig) {
         "recaptcha_js",
         move |attrs: Option<Value>, kwargs: Kwargs| -> Result<Value, Error> {
             let mut scripts = html::v2::Scripts::new().origin(origin_v2.clone());
+            if let Some(language) = widget_language() {
+                scripts = scripts.lang(language).map_err(markup_err)?;
+            }
             let mut nonce_given = false;
             let mut explicit = false;
             let mut onload_name: Option<String> = None;
@@ -175,7 +178,11 @@ pub(crate) fn register(env: &mut Environment<'static>, config: &ViewConfig) {
         };
         let mut scripts = html::v3::Scripts::new(sitekey)
             .origin(origin_v3.clone())
-            .locale(default_v3_locale.clone())
+            .locale(if default_v3_locale.is_empty() {
+                widget_language().unwrap_or_default().to_owned()
+            } else {
+                default_v3_locale.clone()
+            })
             .map_err(markup_err)?;
 
         let locale_arg: Option<Value> = kwargs.get("locale")?;
@@ -361,4 +368,23 @@ fn invalid(msg: &str) -> Error {
 
 fn markup_err(err: MarkupError) -> Error {
     Error::new(ErrorKind::InvalidOperation, err.to_string())
+}
+
+// https://developers.google.com/recaptcha/docs/language
+fn widget_language() -> Option<&'static str> {
+    const SUPPORTED: &str = "af sq am ar hy as az eu be bn bg my ca zh-HK zh-CN zh-TW hr cs da nl en-GB en et fil fi fr fr-CA gl ka de de-AT de-CH el gu iw hi hu is id ga it ja kn kk km ko ky lo lv lt mk ms ml mr mn ne no or fa pl pt pt-BR pt-PT ro ru sr si sk sl es es-419 sw sv ta te th tr uk ur uz vi cy zu";
+    laravel::context::Context::current()?;
+    let tag = laravel::lang::locale().replace('_', "-");
+    let base = tag.split('-').next()?;
+    if base.eq_ignore_ascii_case("he") {
+        return Some("iw");
+    }
+    SUPPORTED
+        .split_whitespace()
+        .find(|code| code.eq_ignore_ascii_case(&tag))
+        .or_else(|| {
+            SUPPORTED
+                .split_whitespace()
+                .find(|code| code.eq_ignore_ascii_case(base))
+        })
 }

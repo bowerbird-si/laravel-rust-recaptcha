@@ -2,6 +2,14 @@
 
 Configure `laravel-rust-recaptcha` through `NOCAPTCHA_*`, `RECAPTCHAV3_*`, and shared `RECAPTCHA_*` environment variables or by mutating `RecaptchaConfig`.
 
+## Widget and message languages
+
+The v2 and v3 scripts use Laravel’s current language when [Google supports it](https://developers.google.com/recaptcha/docs/language).
+For example, `fr_CA` becomes `fr-CA`. A regional tag can also use its supported base language.
+An unsupported language leaves the choice to Google. A template argument takes priority,
+followed by `RECAPTCHAV3_LOCALE` for v3. To translate a validation error, use the English
+message as the key in Laravel’s language JSON file. Custom messages still win.
+
 ## Environment variables
 
 | Variable | Config field | PHP equivalent | Default | Purpose |

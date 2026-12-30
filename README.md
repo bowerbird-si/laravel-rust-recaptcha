@@ -25,7 +25,7 @@ themselves.
 
 ```toml
 [dependencies]
-laravel-rust-recaptcha = "0.4"
+laravel-rust-recaptcha = "0.5"
 ```
 
 ```rust
@@ -118,7 +118,7 @@ Every `diverged` ability in [`parity.toml`](parity.toml), with its reason:
 - **No v2 site key (`nocaptcha.config.sitekey`) and no v3 site key (`v3.config.sitekey`):** PHP renders empty `data-sitekey=""` or `render=` attributes. Here `recaptcha_widget`, `recaptcha_submit`, `recaptchav3_js`, and `recaptchav3_field` return a template error naming the missing environment variable.
 - **No v2 secret (`nocaptcha.config.secret`) and no v3 secret (`v3.config.secret`):** PHP sends empty or null secrets over the wire. Here verification fails closed locally with `missing-input-secret` without an HTTP call, invalid secrets fail at boot, and production boot refuses missing, reused, or Google test keys.
 - **Typed timeout options (`nocaptcha.config.options`):** PHP passes an untyped Guzzle options array (`timeout => 30`). Here `RecaptchaConfig` exposes validated `connect_timeout`, `timeout` (default 30s), and `total_timeout` durations.
-- **Validated shared origin and v3 locale (`v3.config.origin`, `v3.config.locale`):** PHP accepts any string as `recaptchav3.origin` (while v2 hardcodes Google's endpoint) and falls back from `null` locale to `$app->getLocale()`. Here `Origin` applies to both v2 and v3 and requires `https://` or numeric loopback `http://`, and `RECAPTCHAV3_LOCALE` defaults to `""` (Laravel for Rust 0.4 has no application locale).
+- **Validated shared origin and v3 locale (`v3.config.origin`, `v3.config.locale`):** PHP accepts any string as `recaptchav3.origin` (while v2 hardcodes Google's endpoint) and falls back from `null` locale to `$app->getLocale()`. Here `Origin` applies to both v2 and v3 and requires `https://` or numeric loopback `http://`, and `RECAPTCHAV3_LOCALE` overrides the current language.
 - **Escaped HTML, collision-free callbacks, and safe inline scripts (`nocaptcha.js.render`, `nocaptcha.html.display-submit`, `nocaptcha.html.escaping`, `v3.html.init-js`, `v3.html.field`):** Every attribute, site key, URL (`&amp;`), and label is HTML-escaped, `on*` and reserved attributes are rejected, submit callbacks encode `_` as `__` and `-` as `_d`, actions match `^[A-Za-z0-9_/]+$`, inline JavaScript strings are escaped, v3 fields receive unique IDs (monotonic in core, random hex via `getrandom` in MiniJinja), and script tags support CSP `nonce`.
 - **Token syntax bounds and body-only `verify_request` (`nocaptcha.verify.empty`, `nocaptcha.verify.request-helper`, `v3.verify.request`):** PHP uses `empty()` on v2 (rejecting `"0"`), forwards malformed tokens on v2/v3, and reads query parameters in `verifyRequest()`. Here both v2 and v3 reject empty, blank, non-printable-ASCII, and >2048-byte tokens locally (accepting `"0"`), and `verify_request()` reads only the request body.
 - **No verified token cache (`nocaptcha.verify.cache`):** Verified tokens are never cached on the verifier: every call asks Google, so each token is checked on its own.

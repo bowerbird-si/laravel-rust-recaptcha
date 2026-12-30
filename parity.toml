@@ -356,7 +356,7 @@ id = "v3.config.locale"
 upstream = "config('recaptchav3.locale') / RECAPTCHAV3_LOCALE"
 status = "diverged"
 core = false
-reason = "PHP defaults recaptchav3.locale to an empty string and falls back to $app->getLocale() if config sets null. Laravel for Rust 0.3 has no application locale, so the port uses RECAPTCHAV3_LOCALE (default empty) or an explicit `recaptchav3_js(locale=...)` override."
+reason = "The adapter uses the current supported language for an unset locale. PHP only does this for null."
 tests = [
   "crates/laravel-rust-recaptcha/src/config.rs::defaults_match_php_upstreams",
   "crates/laravel-rust-recaptcha-core/tests/conformance.rs::v3_html_init_js_and_field_match_and_escape",
