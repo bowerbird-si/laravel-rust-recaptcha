@@ -808,7 +808,8 @@ async fn scripts_follow_supported_request_languages() {
             if let Some(code) = expected {
                 assert_eq!(html.matches(&format!("hl={code}")).count(), 2);
             } else {
-                assert!(!html.contains("hl="));
+                assert_eq!(html.matches("hl=").count(), 1);
+                assert!(html.contains("hl=&amp;render="));
             }
         })
         .await;

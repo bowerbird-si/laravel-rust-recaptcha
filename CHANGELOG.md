@@ -14,7 +14,7 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ### Migration from 0.4
 
-Before, scripts omitted `hl` by default. After upgrading, pass an empty `lang` (v2) or
+Before, scripts left the language to Google by default. After upgrading, pass an empty `lang` (v2) or
 `locale` (v3) to keep browser selection. Custom messages still take priority.
 
 The v2 and v3 scripts use Laravel’s current language when [Google supports it](https://developers.google.com/recaptcha/docs/language).
